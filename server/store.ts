@@ -16,9 +16,9 @@ export class Store {
   }
   private seed() {
     const dishes=[{id:randomUUID(),name:'Stekt strömming',info:'Potatismos, skirat smör och rårörda lingon',price:'145'},{id:randomUUID(),name:'Krämig svamprisotto',info:'Parmesan, ruccola och rostade pumpafrön',price:'139'},{id:randomUUID(),name:'Veckans kött',info:'Rostad potatis, säsongens grönsaker och rödvinssås',price:'155'}];
-    const menus=Array.from({length:5},(_,i)=>({...newMenu(),id:randomUUID(),name:['Måndagslunch','Tisdagslunch','Onsdagslunch','Torsdagslunch','Fredagslunch'][i],days:[i],dishes:structuredClone(dishes)}));
-    menus.push({...newMenu(),id:randomUUID(),name:'Kvällsmeny',title:'En kväll på Planens',days:[0,1,2,3,4,5,6],startTime:'15:00',endTime:'23:00',dishes:[{id:randomUUID(),name:'Planens hamburgare',info:'Cheddar, karamelliserad lök, dressing och pommes frites',price:'195'},{id:randomUUID(),name:'Dagens fisk',info:'Säsongens tillbehör och kökets sås',price:'245'}]});
-    menus.push({...newMenu(),id:randomUUID(),name:'Standardvisning',title:'Välkommen till Planens',mode:'always',dishes:[{id:randomUUID(),name:'Mat lagad med omtanke',info:'Fråga oss gärna om dagens meny och erbjudanden.',price:'0'}]});
+    const menus=Array.from({length:5},(_,i)=>({...newMenu(),id:randomUUID(),name:['Måndagslunch','Tisdagslunch','Onsdagslunch','Torsdagslunch','Fredagslunch'][i],days:[i],order:10+i,dishes:structuredClone(dishes)}));
+    menus.push({...newMenu(),id:randomUUID(),name:'Kvällsmeny',order:20,title:'En kväll på Planens',days:[0,1,2,3,4,5,6],startTime:'15:00',endTime:'23:00',dishes:[{id:randomUUID(),name:'Planens hamburgare',info:'Cheddar, karamelliserad lök, dressing och pommes frites',price:'195'},{id:randomUUID(),name:'Dagens fisk',info:'Säsongens tillbehör och kökets sås',price:'245'}]});
+    menus.push({...newMenu(),id:randomUUID(),name:'Standardvisning',order:99,title:'Välkommen till Planens',mode:'always',dishes:[{id:randomUUID(),name:'Mat lagad med omtanke',info:'Fråga oss gärna om dagens meny och erbjudanden.',price:'0'}]});
     // Example data starts unpublished, so demonstration prices never go live by accident.
     const insert=this.db.prepare('INSERT INTO entries VALUES (?, ?, NULL, 1, ?)');
     for(const m of menus) insert.run(m.id,JSON.stringify(m),new Date().toISOString());

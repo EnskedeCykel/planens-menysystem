@@ -14,7 +14,7 @@ try{
  const hostStatus=await new Promise(resolve=>{http.get(base+'/api/health',{headers:{Host:'attacker.example'}},res=>{res.resume();resolve(res.statusCode);});});assert.equal(hostStatus,403);
  const entries=(await call('/api/entries')).data;assert.equal(entries.length,7);assert.ok(entries.every(e=>!e.published));
  let executablePath=process.env.PLANENS_BROWSER;let args=['--no-sandbox'];if(!executablePath&&process.env.PLANENS_TEST_CHROMIUM==='bundled'){const bundled=(await import('@sparticuz/chromium')).default;executablePath=await bundled.executablePath();args=bundled.args;}browser=await chromium.launch({headless:true,args,...(executablePath?{executablePath}:{})});
- const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await browser.newPage({viewport:{width:1440,height:1000}});page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base);await page.getByRole('heading',{name:'Dina menyer'}).waitFor();
  await page.getByRole('button',{name:'Redigera Måndagslunch',exact:true}).click();
  await page.getByLabel('Rubrik på skärmen').fill('Måndagens testlunch');

@@ -39,7 +39,7 @@ export function publicationErrors(menu: Menu): string[] {
   } else if(!menu.media) errors.push('Ladda upp en bild eller film.');
   return errors;
 }
-export function formatPrice(value: string) { const n=Number(value.replace(',','.')); return Number.isFinite(n) && value ? new Intl.NumberFormat('sv-SE',{maximumFractionDigits:2}).format(n)+' kr' : '— kr'; }
+export function formatPrice(value: string) { const n=Number(value.replace(',','.')); return Number.isFinite(n) && value ? new Intl.NumberFormat('sv-SE',{minimumFractionDigits:n % 1 ? 2 : 0,maximumFractionDigits:2}).format(n)+' kr' : '— kr'; }
 const stockholmFormatter = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function stockholm(date: Date) {
   const parts = Object.fromEntries(stockholmFormatter.formatToParts(date).map(p=>[p.type,p.value]));
