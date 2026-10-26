@@ -1,0 +1,12 @@
+import type { Entry, Menu, PlaylistItem } from '../shared/model';
+export async function request<T>(url:string,options:RequestInit={}):Promise<T>{
+  const res=await fetch(url,options);const data=await res.json();if(!res.ok)throw new Error(data.error||'Kunde inte kontakta programmet.');return data;
+}
+export const api={
+  entries:()=>request<Entry[]>('/api/entries'),
+  save:(menu:Menu,version:number)=>request<Entry>('/api/entries',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({menu,version})}),
+  publish:(id:string,version:number)=>request<Entry>('/api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,version})}),
+  upload:(file:File)=>request<{name:string}>('/api/media',{method:'POST',headers:{'Content-Type':file.type},body:file}),
+  screen:()=>request<{now:string;playlist:PlaylistItem[]}>('/api/screen'),
+  restore:(file:File)=>request<{ok:boolean}>('/api/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:file}),
+};
