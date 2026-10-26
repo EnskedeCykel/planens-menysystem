@@ -1,0 +1,56 @@
+name: Testa och bygg Windowsversion
+on:
+  push:
+    branches: [main, feature/first-local-version]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: planens-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  test:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:e2e
+  windows:
+    needs: test
+    timeout-minutes: 15
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm run package:win
+      - name: Testa det paketerade programmet på Windows
+        shell: pwsh
+        run: ./scripts/smoke-windows.ps1
+      - name: Bygg installationspaket
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $compiler)) { choco install innosetup --yes --no-progress }
+          & $compiler windows/installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Spara installationspaket
+        uses: actions/upload-artifact@v4
+        with:
+          name: Planens-Menysystem-Windows-0.1.0
+          path: release/Planens-Menysystem-Setup-0.1.0.exe
+          retention-days: 30
