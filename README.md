@@ -62,10 +62,11 @@ Administration: `http://127.0.0.1:5173`. Server: `http://127.0.0.1:43187`.
 ```sh
 npm run build
 npm test
-npx playwright install chromium
 npm run test:e2e
 npm start
 ```
+
+På Linux används en medföljande testwebbläsare om Playwright Chromium saknas. För webbläsartest på andra system: `npx playwright install chromium`. Detta behövs inte för att använda Windowsprogrammet.
 
 Efter produktionsbygge finns både administration och `/screen` på `http://127.0.0.1:43187`.
 

@@ -7,33 +7,40 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: planens-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 jobs:
   test:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: "24"
           cache: npm
       - run: npm ci
       - run: npm run build
       - run: npm test
-      - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
   windows:
     needs: test
+    timeout-minutes: 15
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: "24"
           cache: npm
       - run: npm ci
       - run: npm run build
       - run: npm test
       - run: npm run package:win
+      - name: Testa det paketerade programmet på Windows
+        shell: pwsh
+        run: ./scripts/smoke-windows.ps1
       - name: Bygg installationspaket
         shell: pwsh
         run: |
