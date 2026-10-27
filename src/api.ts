@@ -17,6 +17,12 @@ export const api = {
       body: JSON.stringify(settings),
     }),
   entries: () => request<Entry[]>("/api/entries"),
+  removeLunch: (id: string, version: number) =>
+    request<{ ok: boolean }>("/api/entries", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, version }),
+    }),
   save: (menu: Menu, version: number) =>
     request<Entry>("/api/entries", {
       method: "PUT",

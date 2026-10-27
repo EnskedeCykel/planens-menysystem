@@ -119,3 +119,39 @@ test("en enda Tipsmeny och fast menygrupp", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("radering tar bort lunchutkast/publicering, tar backup och skyddar mot inaktuella fönster", () => {
+  const { dir, store } = temp();
+  try {
+    const lunch = store.list().find((e) => e.draft.group === "lunch")!;
+    const published = store.publish(lunch.id, lunch.version);
+    const before = store.exportBackup();
+    const backupCount = readdirSync(path.join(dir, "backups")).length;
+    assert.throws(
+      () => store.removeLunch(published.id, lunch.version),
+      /annat fönster/,
+    );
+    assert.ok(store.list().some((e) => e.id === lunch.id));
+    store.removeLunch(published.id, published.version);
+    assert.ok(!store.list().some((e) => e.id === lunch.id));
+    assert.equal(store.list().length, before.entries.length - 1);
+    assert.equal(
+      readdirSync(path.join(dir, "backups")).length,
+      backupCount + 1,
+    );
+    assert.throws(
+      () => store.save(published.draft, published.version),
+      /annat fönster/,
+    );
+    const other = store.list().find((e) => e.draft.group === "tips")!;
+    assert.throws(
+      () => store.removeLunch(other.id, other.version),
+      /Endast lunchmenyer/,
+    );
+    store.restore(before);
+    assert.ok(store.list().find((e) => e.id === lunch.id)?.published);
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

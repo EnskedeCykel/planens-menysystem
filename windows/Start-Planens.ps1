@@ -25,7 +25,7 @@ try {
     [System.Windows.MessageBox]::Show($_.Exception.Message, 'Planens Menysystem') | Out-Null
     exit 1
 } finally { if ($locked) { $mutex.ReleaseMutex() }; $mutex.Dispose() }
-if ($health.version -ne '0.2.1') {
+if ($health.version -ne '0.2.2') {
     Add-Type -AssemblyName PresentationFramework
     [System.Windows.MessageBox]::Show('En äldre version körs fortfarande. Starta om datorn och öppna programmet igen.', 'Planens Menysystem') | Out-Null
     exit 1

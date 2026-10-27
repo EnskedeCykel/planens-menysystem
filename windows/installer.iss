@@ -1,4 +1,4 @@
-#define AppVersion "0.2.1"
+#define AppVersion "0.2.2"
 [Setup]
 AppId={{79D9120F-C194-48E6-89DE-A0A275980AB6}
 AppName=Planens Menysystem

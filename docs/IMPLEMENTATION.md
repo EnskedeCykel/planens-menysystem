@@ -30,3 +30,7 @@ Layoutkontroll använder samma MenuField-komponent i förhandsgranskning, skärm
 2026-10-27 · Begärt av: Per. Dagens lunch behöver plats för fem normallånga rätter. Övre fälten höjs från 670 till 780 px, ingrediensytan från 535 till 650 px. Utrymme tas från ytterkanter, informationsrad och bottenfält, med oförändrad textstorlek. Sidindelning och fysisk mätning följer nya mått. Test med fem rätter och ingrediensinformation ingår i modelltest och webbläsartest.
 
 Namn och info är nu enradiga. SingleLineInput mäter med skärmens CSS-typsnitt och kolumnbredd, oberoende av editorns storlek. Inklistring begränsas till hela grafem som ryms och bevarar text efter markeringen. Bredder kontrolleras för samtliga tre grupper. Publicering kontrollerar fortfarande faktisk överfyllnad och servern avvisar radbrytningar.
+
+## Radera lunchmeny · 0.2.2
+
+2026-10-27 · Begärt av: Per. Radera bredvid Duplicera på lunchkorten, med namngiven bekräftelse och varning för publicerat innehåll. DELETE /api/entries kontrollerar menygrupp och versionsnummer. Backup tas före radering. Både utkast och publicerad version tas bort; övriga menyfält påverkas inte.

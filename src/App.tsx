@@ -108,6 +108,27 @@ export function App() {
       updatedAt: new Date().toISOString(),
     });
   }
+  async function removeLunch(entry: Entry) {
+    if (busy) return;
+    if (
+      !confirm(
+        `Är du säker på att du vill radera lunchmenyn ”${entry.draft.name}”?${entry.published ? "\n\nÄven den publicerade versionen tas bort från skärmen." : ""}\n\nEn automatisk säkerhetskopia tas före raderingen.`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await api.removeLunch(entry.id, entry.version);
+      setEntries((old) => old.filter((e) => e.id !== entry.id));
+      setMessage(`Lunchmenyn ”${entry.draft.name}” är raderad.`);
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function restore(file?: File) {
     if (!file) return;
     if (file.size > 220 * 1024 * 1024) {
@@ -386,6 +407,16 @@ export function App() {
                                   Duplicera
                                 </button>
                               ) : null}
+                              {tab === "lunch" ? (
+                                <button
+                                  className="text-button danger-button"
+                                  aria-label={`Radera ${e.draft.name}`}
+                                  disabled={busy}
+                                  onClick={() => void removeLunch(e)}
+                                >
+                                  Radera
+                                </button>
+                              ) : null}
                             </div>
                           </div>
                         </article>
@@ -475,7 +506,7 @@ export function App() {
                   Stäng Windowsgenvägens kioskläge med <strong>Alt + F4</strong>
                   .
                 </p>
-                <p>Version 0.2.1 · Lokal visning utan internet.</p>
+                <p>Version 0.2.2 · Lokal visning utan internet.</p>
               </section>
             </>
           )}

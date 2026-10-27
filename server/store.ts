@@ -202,6 +202,19 @@ export class Store {
       .run(new Date().toISOString(), id);
     return this.list().find((e) => e.id === id)!;
   }
+  removeLunch(id: string, version: number) {
+    const entry = this.list().find((e) => e.id === id);
+    if (!entry) throw new AppError(404, "Menyn finns inte.");
+    if (entry.version !== version)
+      throw new AppError(
+        409,
+        "Menyn har ändrats i ett annat fönster. Ladda om innan du raderar.",
+      );
+    if (entry.draft.group !== "lunch")
+      throw new AppError(400, "Endast lunchmenyer kan raderas här.");
+    this.backup();
+    this.db.prepare("DELETE FROM entries WHERE id=?").run(id);
+  }
   exportBackup() {
     const files = readdirSync(this.mediaDir).filter((f) =>
       /^[a-f0-9-]{36}\.(png|jpg|webp|mp4)$/.test(f),

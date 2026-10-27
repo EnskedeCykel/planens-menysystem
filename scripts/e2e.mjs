@@ -415,9 +415,55 @@ try {
     false,
   );
   await page.screenshot({ path: "test-results/mobile.png" });
+  // Confirmation cancellation is a no-op. Acceptance removes the published lunch only.
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const beforeDelete = (await call("/api/entries")).data;
+  page.once("dialog", (d) => {
+    assert.match(d.message(), /Är du säker/);
+    assert.match(d.message(), /Måndagslunch/);
+    assert.match(d.message(), /publicerade/);
+    return d.dismiss();
+  });
+  await page
+    .getByRole("button", { name: "Radera Måndagslunch", exact: true })
+    .click();
+  assert.equal((await call("/api/entries")).data.length, beforeDelete.length);
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Radera Måndagslunch", exact: true })
+      .count(),
+    1,
+  );
+  page.once("dialog", (d) => d.accept());
+  await page
+    .getByRole("button", { name: "Radera Måndagslunch", exact: true })
+    .click();
+  await page.getByRole("status").filter({ hasText: "är raderad" }).waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Redigera Måndagslunch", exact: true })
+      .count(),
+    0,
+  );
+  await screen
+    .getByRole("heading", { name: "Dagens lunch 149:-", exact: true })
+    .waitFor({ state: "hidden" });
+  await screen
+    .getByRole("heading", { name: "Tipsmeny 159:-", exact: true })
+    .waitFor();
+  const afterDelete = (await call("/api/entries")).data;
+  assert.equal(afterDelete.length, beforeDelete.length - 1);
+  assert.ok(!afterDelete.some((e) => e.id === lunch.id));
+  const visible = (await call("/api/screen")).data.playlist;
+  assert.ok(!visible.some((i) => i.menu.id === lunch.id));
+  assert.ok(visible.some((i) => i.menu.group === "tips"));
+  assert.ok(visible.some((i) => i.menu.group === "weekly"));
+  await stop();
+  await start();
+  assert.ok(!(await call("/api/entries")).data.some((e) => e.id === lunch.id));
   assert.deepEqual(errors, []);
   console.log(
-    "E2E OK: five lunch dishes, measured single-line limits in all groups, wide/narrow letters, paste, selection replacement, resize, publish, restart and backup.",
+    "E2E OK: five lunch dishes, measured single-line limits in all groups, wide/narrow letters, paste, selection replacement, resize, publish, restart, backup and confirmed/cancelled lunch deletion.",
   );
 } catch (error) {
   if (browser) {

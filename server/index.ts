@@ -114,7 +114,7 @@ const server = http.createServer(async (req, res) => {
         );
     }
     if (url.pathname === "/api/health")
-      return json(res, { app: "planens-menysystem", version: "0.2.1" });
+      return json(res, { app: "planens-menysystem", version: "0.2.2" });
     if (url.pathname === "/api/settings" && req.method === "GET")
       return json(res, store.settings());
     if (url.pathname === "/api/settings" && req.method === "PUT")
@@ -126,6 +126,17 @@ const server = http.createServer(async (req, res) => {
       if (!Number.isSafeInteger(data.version) || data.version < 0)
         throw new AppError(400, "Ogiltig version.");
       return json(res, store.save(data.menu, data.version));
+    }
+    if (url.pathname === "/api/entries" && req.method === "DELETE") {
+      const data = await jsonBody(req);
+      if (
+        typeof data.id !== "string" ||
+        !Number.isSafeInteger(data.version) ||
+        data.version < 1
+      )
+        throw new AppError(400, "Ogiltig meny eller version.");
+      store.removeLunch(data.id, data.version);
+      return json(res, { ok: true });
     }
     if (url.pathname === "/api/publish" && req.method === "POST") {
       const data = await jsonBody(req);

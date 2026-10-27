@@ -21,7 +21,7 @@ try {
     if($entries.Count -ne 7){throw 'Exempelmenyerna saknas.'}
     $settings=Invoke-RestMethod 'http://127.0.0.1:43213/api/settings'
     if($settings.backgroundColor -ne '#292D30'){throw 'Gemensamma inställningar saknas.'}
-    if($health.version -ne '0.2.1'){throw 'Fel programversion.'}
+    if($health.version -ne '0.2.2'){throw 'Fel programversion.'}
     if(@($entries | Where-Object {$_.draft.group -eq 'tips'}).Count -ne 1){throw 'Tipsmenyn saknas.'}
     $web=Invoke-WebRequest 'http://127.0.0.1:43213/'
     if($web.StatusCode -ne 200 -or $web.Content -notmatch 'Planens'){throw 'Gränssnittet saknas i paketet.'}

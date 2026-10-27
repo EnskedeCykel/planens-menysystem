@@ -1,4 +1,4 @@
-# Planens Menysystem · testversion 0.2.1
+# Planens Menysystem · testversion 0.2.2
 
 Lokalt menysystem för Windows och en restaurangskärm. TypeScript, React, Node.js 24 och SQLite. Ingen Apache, molntjänst eller internetanslutning behövs för daglig drift.
 
@@ -6,15 +6,15 @@ Begärt av: Per. Uppdaterat: 2026-10-27.
 
 ## Installera eller uppdatera på Windows
 
-1. Hämta senaste gröna **Planens-Menysystem-Windows-0.2.1** under GitHub Actions. Packa upp ZIP-filen.
+1. Hämta senaste gröna **Planens-Menysystem-Windows-0.2.2** under GitHub Actions. Packa upp ZIP-filen.
 2. Stäng skärmvisningen med **Alt + F4** och stäng administrationen.
-3. Kör **Planens-Menysystem-Setup-0.2.1.exe**. Du behöver inte avinstallera den tidigare versionen först. Installatören stoppar endast denna installations bakgrundsserver innan filerna uppdateras.
+3. Kör **Planens-Menysystem-Setup-0.2.2.exe**. Du behöver inte avinstallera den tidigare versionen först. Installatören stoppar endast denna installations bakgrundsserver innan filerna uppdateras.
 4. Öppna **Hantera menyer**. Kontrollera exempelmenyerna, redigera och publicera.
 5. Öppna **Visa meny på skärm**. Windowsgenvägen startar Edge i kioskläge; **Alt + F4** stänger det. Länken från administrationen öppnar en vanlig webbläsarflik.
 
 Node.js, SQLite och Git behöver inte installeras separat. Installatören är osignerad. Verifiera installation och faktisk skärm på laptopen innan restaurangdrift. Automatisk skärmstart efter Windowsinloggning kan väljas i installationen.
 
-**Uppdatering från 0.2.0 behåller menydata. Övergång från 0.1 börjar med nya opublicerade testmenyer.** Versionen använder `planens-v2.sqlite` och importerar inte 0.1-data eller gamla säkerhetskopior. Den gamla databasfilen lämnas kvar. Ingen migrering eller bakåtkompatibilitet ingår före v1.0.
+**Uppdatering från 0.2.0 eller 0.2.1 behåller menydata. Övergång från 0.1 börjar med nya opublicerade testmenyer.** Versionen använder `planens-v2.sqlite` och importerar inte 0.1-data eller gamla säkerhetskopior. Den gamla databasfilen lämnas kvar. Ingen migrering eller bakåtkompatibilitet ingår före v1.0.
 
 ## Arbeta med menyerna
 
@@ -74,3 +74,5 @@ GitHub Actions verifierar bygg, tester och webbläsarflöde före Windowsbygget.
 Styrdokument: https://app.notion.com/p/405c4d5afd16816aaa2fe0f3282d8f03
 
 En befintlig text som är för lång för en rad lämnas kvar i editorn men behöver kortas före publicering. Varning visas; texten raderas inte automatiskt.
+
+Lunchkort har **Radera** bredvid Duplicera. En bekräftelse namnger menyn och varnar när även publicerad version tas bort. Avbryt lämnar menyn kvar. Automatisk backup tas före radering; ändringar från annat fönster måste läsas in före radering. Tipsmeny och Veckans tips har ingen raderaknapp.

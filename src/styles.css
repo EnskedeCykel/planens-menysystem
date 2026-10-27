@@ -276,6 +276,7 @@ p {
   color: #626a67;
 }
 .card-actions {
+  flex-wrap: wrap;
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -852,4 +853,12 @@ hr {
   max-width: none;
   white-space: pre;
   overflow: visible;
+}
+
+.danger-button {
+  color: #a12828;
+}
+.danger-button:hover {
+  background: #fae8e7;
+  color: #842020;
 }
