@@ -8,10 +8,35 @@ export const DAYS = [
   "Lördag",
   "Söndag",
 ];
-const mediaId = z
-  .string()
-  .regex(/^[a-f0-9-]{36}\.(png|jpg|webp|mp4)$/)
-  .nullable();
+export const GROUPS = ["lunch", "tips", "weekly"] as const;
+export type Group = (typeof GROUPS)[number];
+export const GROUP_LABELS: Record<Group, string> = {
+  lunch: "Lunchmenyer",
+  tips: "Tipsmeny",
+  weekly: "Veckans tips",
+};
+export const HEADINGS: Record<Group, string> = {
+  lunch: "Dagens lunch",
+  tips: "Tipsmeny",
+  weekly: "Veckans tips",
+};
+export const COLORS = [
+  "#292D30",
+  "#F6F1E4",
+  "#687C6C",
+  "#18283E",
+  "#791C35",
+  "#FFFFFF",
+];
+export const settingsSchema = z.object({
+  backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  information: z.string().trim().max(130),
+});
+export type Settings = z.infer<typeof settingsSchema>;
+export const DEFAULT_SETTINGS: Settings = {
+  backgroundColor: COLORS[0],
+  information: "Lunch mån–fre 09–15 · Dryck, sallad, bröd och kaffe ingår",
+};
 const date = z
   .string()
   .refine(
@@ -26,16 +51,14 @@ export const menuSchema = z
   .object({
     id: z.uuid(),
     name: z.string().trim().min(1, "Ange ett internt namn.").max(80),
-    title: z.string().trim().max(70),
-    kind: z.enum(["menu", "image", "video"]),
+    group: z.enum(GROUPS),
+    price: z.string().max(12),
     status: z.enum(["active", "archived"]),
-    mode: z.enum(["always", "scheduled"]),
     days: z.array(z.number().int().min(0).max(6)).max(7),
     startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     startDate: date,
     endDate: date,
-    media: mediaId,
     order: z.number().int().min(0).max(9999),
     duration: z.number().int().min(5).max(300),
     dishes: z
@@ -44,31 +67,25 @@ export const menuSchema = z
           id: z.uuid(),
           name: z.string().max(80),
           info: z.string().max(180),
-          price: z.string().max(12),
         }),
       )
       .max(60),
   })
   .superRefine((m, ctx) => {
-    if (
-      m.mode === "scheduled" &&
-      (m.days.length === 0 || m.startTime === m.endTime)
-    )
+    if (m.group !== "tips" && (!m.days.length || m.startTime === m.endTime))
       ctx.addIssue({
         code: "custom",
         message: "Välj minst en dag och olika start- och sluttider.",
       });
-    if (m.startDate && m.endDate && m.startDate > m.endDate)
+    if (
+      m.group !== "tips" &&
+      m.startDate &&
+      m.endDate &&
+      m.startDate > m.endDate
+    )
       ctx.addIssue({
         code: "custom",
         message: "Slutdatum måste vara efter startdatum.",
-      });
-    if (m.kind === "video" && m.media && !m.media.endsWith(".mp4"))
-      ctx.addIssue({ code: "custom", message: "Välj en MP4-film." });
-    if (m.kind !== "video" && m.media?.endsWith(".mp4"))
-      ctx.addIssue({
-        code: "custom",
-        message: "Välj en bild som bakgrund eller bildpost.",
       });
   });
 export type Menu = z.infer<typeof menuSchema>;
@@ -86,41 +103,41 @@ export interface PlaylistItem {
   dishes: Menu["dishes"];
   key: string;
 }
-export function newMenu(): Menu {
+export function newMenu(group: Group = "lunch"): Menu {
   return {
     id: crypto.randomUUID(),
-    name: "Ny meny",
-    title: "Dagens lunch",
-    kind: "menu",
+    name: group === "lunch" ? "Ny lunchmeny" : GROUP_LABELS[group],
+    group,
+    price: group === "lunch" ? "149" : group === "tips" ? "159" : "189",
     status: "active",
-    mode: "scheduled",
-    days: [0, 1, 2, 3, 4],
-    startTime: "10:30",
+    days: group === "weekly" ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4],
+    startTime: "09:00",
     endTime: "15:00",
     startDate: "",
     endDate: "",
-    media: null,
     order: 10,
     duration: 15,
-    dishes: [{ id: crypto.randomUUID(), name: "", info: "", price: "" }],
+    dishes: [{ id: crypto.randomUUID(), name: "", info: "" }],
   };
 }
-// Fixed font sizes and conservative capacity keep whole dishes together.
-export function dishUnits(d: Menu["dishes"][number]): number {
+export function dishUnits(d: Menu["dishes"][number], group: Group = "lunch") {
+  const width = group === "lunch" ? 29 : group === "tips" ? 21 : 54;
   return (
-    Math.max(1, Math.ceil(d.name.length / 28)) * 1.25 +
-    (d.info ? Math.ceil(d.info.length / 60) * 0.8 : 0) +
-    0.7
+    Math.max(1, Math.ceil(d.name.length / width)) * 1.25 +
+    (d.info ? Math.ceil(d.info.length / (width + 10)) * 0.85 : 0) +
+    0.65
   );
 }
+export function capacity(group: Group) {
+  return group === "weekly" ? 4.7 : group === "lunch" ? 14 : 12;
+}
 export function paginate(menu: Menu): Menu["dishes"][] {
-  if (menu.kind !== "menu") return [[]];
   const pages: Menu["dishes"][] = [];
   let page: Menu["dishes"] = [];
   let units = 0;
   for (const dish of menu.dishes) {
-    const u = dishUnits(dish);
-    if (page.length && units + u > 14) {
+    const u = dishUnits(dish, menu.group);
+    if (page.length && units + u > capacity(menu.group)) {
       pages.push(page);
       page = [];
       units = 0;
@@ -135,29 +152,24 @@ export function publicationErrors(menu: Menu): string[] {
   const parsed = menuSchema.safeParse(menu);
   if (!parsed.success) return parsed.error.issues.map((i) => i.message);
   const errors: string[] = [];
-  if (menu.kind === "menu") {
-    if (!menu.title.trim()) errors.push("Ange en rubrik för menyn.");
-    if (!menu.dishes.length) errors.push("Lägg till minst en rätt.");
-    menu.dishes.forEach((d, i) => {
-      if (!d.name.trim()) errors.push(`Rätt ${i + 1}: ange ett namn.`);
-      if (!/^\d{1,6}([.,]\d{1,2})?$/.test(d.price))
-        errors.push(
-          `Rätt ${i + 1}: ange ett pris, exempelvis 145 eller 145,50.`,
-        );
-      if (dishUnits(d) > 14)
-        errors.push(`Rätt ${i + 1}: texten är för lång för en sida.`);
-    });
-  } else if (!menu.media) errors.push("Ladda upp en bild eller film.");
+  if (!/^\d{1,6}([.,]\d{1,2})?$/.test(menu.price))
+    errors.push("Ange menyns gemensamma pris, exempelvis 149.");
+  if (!menu.dishes.length) errors.push("Lägg till minst en rätt.");
+  menu.dishes.forEach((d, i) => {
+    if (!d.name.trim()) errors.push(`Rätt ${i + 1}: ange ett namn.`);
+    if (dishUnits(d, menu.group) > capacity(menu.group))
+      errors.push(`Rätt ${i + 1}: texten är för lång för menyfältet.`);
+  });
   return errors;
 }
 export function formatPrice(value: string) {
   const n = Number(value.replace(",", "."));
-  return Number.isFinite(n) && value
+  return value && Number.isFinite(n)
     ? new Intl.NumberFormat("sv-SE", {
         minimumFractionDigits: n % 1 ? 2 : 0,
         maximumFractionDigits: 2,
-      }).format(n) + " kr"
-    : "— kr";
+      }).format(n) + ":-"
+    : "—";
 }
 const stockholmFormatter = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Europe/Stockholm",
@@ -180,6 +192,7 @@ export function stockholm(date: Date) {
   };
 }
 export function isScheduled(menu: Menu, now: Date): boolean {
+  if (menu.group === "tips") return true;
   const t = stockholm(now);
   let day = t.day;
   let date = t.date;
@@ -201,33 +214,27 @@ export function isScheduled(menu: Menu, now: Date): boolean {
   );
 }
 export function playlist(menus: Menu[], now: Date): PlaylistItem[] {
-  const active = menus.filter((m) => m.status === "active");
-  const scheduled = active.filter(
-    (m) => m.mode === "scheduled" && isScheduled(m, now),
+  return GROUPS.flatMap((group) =>
+    menus
+      .filter(
+        (m) =>
+          m.group === group && m.status === "active" && isScheduled(m, now),
+      )
+      .sort(
+        (a, b) =>
+          a.order - b.order ||
+          a.name.localeCompare(b.name, "sv") ||
+          a.id.localeCompare(b.id),
+      )
+      .flatMap((menu) => {
+        const pages = paginate(menu);
+        return pages.map((dishes, page) => ({
+          menu,
+          page,
+          pages: pages.length,
+          dishes,
+          key: menu.id + ":" + page,
+        }));
+      }),
   );
-  const eligible = (
-    scheduled.length
-      ? scheduled
-      : active.filter(
-          (m) =>
-            m.mode === "always" &&
-            (!m.startDate || stockholm(now).date >= m.startDate) &&
-            (!m.endDate || stockholm(now).date <= m.endDate),
-        )
-  ).sort(
-    (a, b) =>
-      a.order - b.order ||
-      a.name.localeCompare(b.name, "sv") ||
-      a.id.localeCompare(b.id),
-  );
-  return eligible.flatMap((menu) => {
-    const pages = paginate(menu);
-    return pages.map((dishes, page) => ({
-      menu,
-      page,
-      pages: pages.length,
-      dishes,
-      key: menu.id + ":" + page,
-    }));
-  });
 }

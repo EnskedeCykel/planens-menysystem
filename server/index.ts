@@ -114,7 +114,11 @@ const server = http.createServer(async (req, res) => {
         );
     }
     if (url.pathname === "/api/health")
-      return json(res, { app: "planens-menysystem", version: "0.1.0" });
+      return json(res, { app: "planens-menysystem", version: "0.2.0" });
+    if (url.pathname === "/api/settings" && req.method === "GET")
+      return json(res, store.settings());
+    if (url.pathname === "/api/settings" && req.method === "PUT")
+      return json(res, store.saveSettings(await jsonBody(req)));
     if (url.pathname === "/api/entries" && req.method === "GET")
       return json(res, store.list());
     if (url.pathname === "/api/entries" && req.method === "PUT") {
@@ -135,6 +139,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, {
         now: now.toISOString(),
         playlist: playlist(menus, now),
+        settings: store.settings(),
       });
     }
     if (url.pathname === "/api/media" && req.method === "POST") {

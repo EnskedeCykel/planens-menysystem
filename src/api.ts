@@ -1,4 +1,4 @@
-import type { Entry, Menu, PlaylistItem } from "../shared/model";
+import type { Entry, Menu, PlaylistItem, Settings } from "../shared/model";
 export async function request<T>(
   url: string,
   options: RequestInit = {},
@@ -9,6 +9,13 @@ export async function request<T>(
   return data;
 }
 export const api = {
+  settings: () => request<Settings>("/api/settings"),
+  saveSettings: (settings: Settings) =>
+    request<Settings>("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    }),
   entries: () => request<Entry[]>("/api/entries"),
   save: (menu: Menu, version: number) =>
     request<Entry>("/api/entries", {
@@ -29,7 +36,9 @@ export const api = {
       body: file,
     }),
   screen: () =>
-    request<{ now: string; playlist: PlaylistItem[] }>("/api/screen"),
+    request<{ now: string; playlist: PlaylistItem[]; settings: Settings }>(
+      "/api/screen",
+    ),
   restore: (file: File) =>
     request<{ ok: boolean }>("/api/restore", {
       method: "POST",

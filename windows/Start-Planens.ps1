@@ -25,6 +25,11 @@ try {
     [System.Windows.MessageBox]::Show($_.Exception.Message, 'Planens Menysystem') | Out-Null
     exit 1
 } finally { if ($locked) { $mutex.ReleaseMutex() }; $mutex.Dispose() }
+if ($health.version -ne '0.2.0') {
+    Add-Type -AssemblyName PresentationFramework
+    [System.Windows.MessageBox]::Show('En äldre version körs fortfarande. Starta om datorn och öppna programmet igen.', 'Planens Menysystem') | Out-Null
+    exit 1
+}
 if ($Screen) {
     $edge = @((Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'), (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'), (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\Application\msedge.exe')) | Where-Object { Test-Path $_ } | Select-Object -First 1
     if ($edge) { Start-Process $edge -ArgumentList "--kiosk $address/screen --edge-kiosk-type=fullscreen --no-first-run --user-data-dir=`"$dataPath\edge-screen`"" }

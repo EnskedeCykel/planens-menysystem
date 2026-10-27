@@ -23,9 +23,10 @@ if (!expected || createHash("sha256").update(exe).digest("hex") !== expected)
 await writeFile(root + "/runtime/node.exe", exe);
 await cp("dist", root + "/app", { recursive: true });
 await cp("windows/Start-Planens.ps1", root + "/Start-Planens.ps1");
+await cp("windows/Stop-Planens.ps1", root + "/Stop-Planens.ps1");
 await writeFile(
   root + "/LAS-MIG.txt",
-  "Planens Menysystem 0.1\r\nStarta med genvägen Hantera menyer.\r\nData: %LOCALAPPDATA%\\Planens Menysystem\\Data\r\nAvinstallation raderar inte menyer, bilder eller säkerhetskopior.\r\n",
+  "Planens Menysystem 0.2\r\nStarta med genvägen Hantera menyer.\r\nData: %LOCALAPPDATA%\\Planens Menysystem\\Data\r\nAvinstallation raderar inte menyer, bilder eller säkerhetskopior.\r\n",
 );
 const thirdParty = await Promise.all(
   ["react", "react-dom", "zod"].map(

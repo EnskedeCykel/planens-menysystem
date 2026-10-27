@@ -1,32 +1,37 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DAYS,
+  GROUPS,
+  GROUP_LABELS,
+  DEFAULT_SETTINGS,
   newMenu,
   playlist,
   stockholm,
+  formatPrice,
   type Entry,
   type Menu,
+  type Group,
+  type Settings,
 } from "../shared/model";
 import { api } from "./api";
-import { Editor } from "./Editor";
-import { FitCanvas, MenuCanvas } from "./MenuCanvas";
-const tabs = [
-  ["menus", "Menyer"],
-  ["schedule", "Veckoschema"],
-  ["settings", "Inställningar"],
-] as const;
+import { Editor, ColorPicker } from "./Editor";
+import { FitCanvas, MenuBoard } from "./MenuCanvas";
 function scheduleText(m: Menu) {
-  return m.mode === "always"
-    ? "Grundvisning"
+  return m.group === "tips"
+    ? "Samma meny varje dag"
     : `${[...m.days]
         .sort()
         .map((i) => DAYS[i].slice(0, 3))
-        .join(", ")} · ${m.startTime}–${m.endTime}`;
+        .join(
+          ", ",
+        )} · ${m.startTime}–${m.endTime}${m.startDate || m.endDate ? ` · ${m.startDate || "Nu"} – ${m.endDate || "Tills vidare"}` : ""}`;
 }
 function sampleDate(value: string): Date | null {
+  if (!value) return new Date();
   const [date, time] = value.split("T");
   if (!date || !time) return null;
   const guess = new Date(value + "Z");
+  if (!Number.isFinite(guess.getTime())) return null;
   for (let i = 0; i < 3; i++) {
     const t = stockholm(guess);
     const diff =
@@ -39,19 +44,26 @@ function sampleDate(value: string): Date | null {
 }
 export function App() {
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [tab, setTab] = useState("menus");
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [settingsDraft, setSettingsDraft] =
+    useState<Settings>(DEFAULT_SETTINGS);
+  const [tab, setTab] = useState<Group | "settings">("lunch");
   const [editing, setEditing] = useState<Entry | null>(null);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState("");
   const [archived, setArchived] = useState(false);
   const [now, setNow] = useState(new Date());
+  const [showSchedule, setShowSchedule] = useState(false);
   const [previewTime, setPreviewTime] = useState("");
-  const [restoring, setRestoring] = useState(false);
-  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
   async function load() {
     try {
-      setEntries(await api.entries());
+      const [data, prefs] = await Promise.all([api.entries(), api.settings()]);
+      setEntries(data);
+      setSettings(prefs);
+      setSettingsDraft(prefs);
       setLoaded(true);
       setError("");
     } catch (e) {
@@ -63,11 +75,16 @@ export function App() {
     const timer = setInterval(() => setNow(new Date()), 15000);
     return () => clearInterval(timer);
   }, []);
+  function onSettings(value: Settings) {
+    setSettings(value);
+    setSettingsDraft(value);
+  }
   function onSaved(entry: Entry) {
-    setEntries((list) => [entry, ...list.filter((e) => e.id !== entry.id)]);
+    setEntries((old) => [entry, ...old.filter((e) => e.id !== entry.id)]);
   }
   function create() {
-    const draft = newMenu();
+    if (tab === "settings" || tab === "tips") return;
+    const draft = newMenu(tab);
     setEditing({
       id: draft.id,
       draft,
@@ -76,15 +93,12 @@ export function App() {
       updatedAt: new Date().toISOString(),
     });
   }
-  function duplicate(entry: Entry) {
+  function duplicate(e: Entry) {
     const draft = {
-      ...structuredClone(entry.draft),
+      ...structuredClone(e.draft),
       id: crypto.randomUUID(),
-      name: entry.draft.name + " – kopia",
-      dishes: entry.draft.dishes.map((d) => ({
-        ...d,
-        id: crypto.randomUUID(),
-      })),
+      name: e.draft.name + " – kopia",
+      dishes: e.draft.dishes.map((d) => ({ ...d, id: crypto.randomUUID() })),
     };
     setEditing({
       id: draft.id,
@@ -94,25 +108,48 @@ export function App() {
       updatedAt: new Date().toISOString(),
     });
   }
+  async function restore(file?: File) {
+    if (!file) return;
+    if (file.size > 220 * 1024 * 1024) {
+      setError("Säkerhetskopian är för stor.");
+      return;
+    }
+    if (
+      !confirm(
+        "Återställ från säkerhetskopian? Nuvarande innehåll säkerhetskopieras först.",
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.restore(file);
+      await load();
+      setMessage("Återställningen är klar.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveSettings() {
+    setBusy(true);
+    setError("");
+    try {
+      onSettings(await api.saveSettings(settingsDraft));
+      setMessage("Inställningarna är sparade. Skärmen uppdateras automatiskt.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const published = entries.flatMap((e) => (e.published ? [e.published] : []));
   const current = playlist(published, now);
-  const first = current[0];
-  const future = useMemo(
-    () =>
-      Array.from({ length: 24 * 60 }, (_, i) => {
-        const at = new Date(now.getTime() + (i + 1) * 60000);
-        return { at, items: playlist(published, at) };
-      }).find(
-        (x) =>
-          x.items.map((i) => i.key).join() !== current.map((i) => i.key).join(),
-      ),
-    [entries, now],
-  );
-  const previewDate = previewTime ? sampleDate(previewTime) : now;
-  const scheduled = previewDate ? playlist(published, previewDate) : [];
   const filtered = entries
     .filter(
       (e) =>
+        e.draft.group === tab &&
         (archived || e.draft.status !== "archived") &&
         e.draft.name
           .toLocaleLowerCase("sv")
@@ -123,398 +160,304 @@ export function App() {
         a.draft.order - b.draft.order ||
         a.draft.name.localeCompare(b.draft.name, "sv"),
     );
-  async function restore(file?: File) {
-    if (!file) return;
-    if (file.size > 220 * 1024 * 1024) {
-      setError("Säkerhetskopian är för stor.");
-      return;
-    }
-    if (
-      !confirm(
-        "Återställa menyer från säkerhetskopian? Nuvarande innehåll säkerhetskopieras först. Den valda kopians menyer och publiceringar tar sedan över.",
-      )
-    )
-      return;
-    setRestoring(true);
-    setError("");
-    try {
-      await api.restore(file);
-      await load();
-      setMessage(
-        "Återställningen är klar. Tidigare innehåll finns i en automatisk säkerhetskopia.",
-      );
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setRestoring(false);
-    }
-  }
+  const previewDate = sampleDate(previewTime);
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <a className="brand" href="/">
-          <span className="brand-mark">
-            P<span>•</span>
-          </span>
           <strong>
             Planens<span>MENYSYSTEM</span>
           </strong>
         </a>
-        <span className="nav-label">DIN RESTAURANG</span>
-        <nav>
-          {tabs.map(([id, label], i) => (
+        <nav aria-label="Huvudnavigation">
+          {GROUPS.map((group) => (
             <button
-              key={id}
-              aria-label={label}
-              className={tab === id ? "nav-item active" : "nav-item"}
-              onClick={() => setTab(id)}
+              className={`nav-item ${tab === group ? "active" : ""}`}
+              key={group}
+              onClick={() => {
+                setTab(group);
+                setQuery("");
+                setShowSchedule(false);
+              }}
             >
-              <span aria-hidden="true" className="nav-symbol">
-                {["▤", "▦", "⚙"][i]}
-              </span>
-              {label}
-              {tab === id ? <span className="nav-dot" /> : null}
+              {GROUP_LABELS[group]}
             </button>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="local-badge">
-            <span /> Körs lokalt
-          </div>
-          <p>
-            Menyerna stannar på din dator.
-            <br />
-            Visningen fungerar utan internet.
-          </p>
-          <span className="version">VERSION 0.1 · FÖRSTA UTKAST</span>
+          <span className="local-badge">● Körs lokalt</span>
+          <p>Menyerna stannar på din dator.</p>
+          <span className="version">VERSION 0.2 · TESTVERSION</span>
         </div>
       </aside>
       <div className="main-shell">
         <header className="topbar">
           <span>
-            Planens Restaurang <span className="topbar-divider">/</span>{" "}
-            {tabs.find((t) => t[0] === tab)?.[1]}
+            Planens Restaurang /{" "}
+            {tab === "settings" ? "Inställningar" : GROUP_LABELS[tab]}
           </span>
-          <a
-            className="button screen-link"
-            href="/screen"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Öppna skärmvy ↗
-          </a>
+          <div className="topbar-actions">
+            <button
+              aria-label="Inställningar"
+              onClick={() => setTab("settings")}
+            >
+              ⚙
+            </button>
+            <a
+              className="button"
+              href="/screen"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Öppna skärmvy ↗
+            </a>
+          </div>
         </header>
         <main className="main-content">
           <div className="page-heading">
             <div>
-              <span className="eyebrow">LITE ENKLARE VARJE DAG</span>
               <h1>
-                {tab === "menus"
-                  ? "Dina menyer"
-                  : tab === "schedule"
-                    ? "Veckans visningar"
-                    : "Inställningar"}
+                {tab === "settings" ? "Inställningar" : GROUP_LABELS[tab]}
               </h1>
               <p>
-                {tab === "menus"
-                  ? "Skriv in maten. Vi tar hand om resten."
-                  : tab === "schedule"
-                    ? "Rätt meny, vid rätt tid. Alla tider är svensk lokal tid."
-                    : "Säkerhetskopior och praktisk information om ditt menysystem."}
+                {tab === "tips"
+                  ? "Samma tipsmeny varje dag. Redigera och publicera när den ändras."
+                  : tab === "weekly"
+                    ? "Planera veckans erbjudanden med dagar, tider och datumintervall."
+                    : tab === "lunch"
+                      ? "Olika luncher, rätt dag och tid."
+                      : "Bakgrund, informationsrad och säkerhetskopior."}
               </p>
             </div>
-            {tab === "menus" ? (
-              <button className="primary" onClick={create}>
-                ＋ Ny meny
-              </button>
+            {tab !== "settings" && tab !== "tips" ? (
+              <div className="actions">
+                {tab === "lunch" ? (
+                  <button onClick={() => setShowSchedule((x) => !x)}>
+                    {showSchedule ? "Visa menyer" : "Veckoschema"}
+                  </button>
+                ) : null}
+                <button className="primary" onClick={create}>
+                  ＋ {tab === "lunch" ? "Ny lunchmeny" : "Nytt veckotips"}
+                </button>
+              </div>
             ) : null}
           </div>
           {error ? (
-            <div className="notice error" role="alert">
+            <div role="alert" className="notice error">
               {error} <button onClick={() => void load()}>Försök igen</button>
             </div>
           ) : null}
           {message ? (
-            <div className="notice success" role="status">
+            <div role="status" className="notice success">
               {message}
             </div>
           ) : null}
-          <div className="status-grid">
-            <section className="status-card now-card">
-              <span className="status-label">
-                <span className="pulse-dot" /> VISAS NU
-              </span>
-              <h2>{first?.menu.name || "Välkomstskärmen"}</h2>
-              <p>
-                {current.length > 1
-                  ? `${current.length} sidor / poster växlar automatiskt`
-                  : first
-                    ? scheduleText(first.menu)
-                    : "Publicera en meny för att börja visa den."}
-              </p>
-              <span className="status-corner">↗</span>
-            </section>
-            <section className="status-card">
-              <span className="status-label">NÄSTA SCHEMABYTE</span>
-              <h2>
-                {future
-                  ? future.items[0]?.menu.name || "Välkomstskärmen"
-                  : "Inget byte kommande 24 timmar"}
-              </h2>
-              <p>
-                {future
-                  ? `${stockholm(future.at).date} · kl. ${stockholm(future.at).time}`
-                  : "Publicerade menyer följer sina scheman."}
-              </p>
-            </section>
-          </div>
-          {tab === "menus" ? (
+          {tab !== "settings" ? (
             <>
-              <div className="list-toolbar">
-                <div className="toolbar-title">
-                  Menybibliotek <span>{filtered.length}</span>
-                </div>
-                <div className="toolbar-filters">
-                  <label className="checkbox-label">
-                    <input
-                      type="checkbox"
-                      checked={archived}
-                      onChange={(e) => setArchived(e.target.checked)}
-                    />{" "}
-                    Visa arkiverade
-                  </label>
-                  <input
-                    className="search"
-                    aria-label="Sök meny"
-                    placeholder="Sök efter en meny…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </div>
+              <div className="status-grid">
+                {GROUPS.map((group) => (
+                  <section className="status-card" key={group}>
+                    <span className="status-label">
+                      {GROUP_LABELS[group]} · VISAS NU
+                    </span>
+                    <h2>
+                      {current.find((i) => i.menu.group === group)?.menu.name ||
+                        "Ingen publicerad meny gäller nu"}
+                    </h2>
+                    <p>
+                      {current.filter((i) => i.menu.group === group).length
+                        ? `${current.filter((i) => i.menu.group === group).length} sida/sidor i detta fält`
+                        : "Övriga fält fortsätter visas."}
+                    </p>
+                  </section>
+                ))}
               </div>
-              <div className="menu-grid">
-                {filtered.map((e) => {
-                  const changed =
-                    e.published &&
-                    JSON.stringify(e.draft) !== JSON.stringify(e.published);
-                  return (
-                    <article className="menu-card" key={e.id}>
-                      <button
-                        className="card-preview"
-                        onClick={() => setEditing(e)}
-                        aria-label={"Redigera " + e.draft.name}
-                      >
-                        {e.draft.kind === "menu" ? (
-                          <FitCanvas>
-                            <MenuCanvas
-                              menu={e.draft}
-                              dishes={e.draft.dishes.slice(0, 3)}
-                            />
-                          </FitCanvas>
-                        ) : e.draft.media ? (
-                          <div className="thumbnail-media">
-                            {e.draft.kind === "video" ? (
-                              <span>▶ MP4-film</span>
-                            ) : (
-                              <img src={"/media/" + e.draft.media} alt="" />
-                            )}
-                          </div>
-                        ) : (
-                          <div className="thumbnail-media">Ingen fil vald</div>
-                        )}
-                        <span
-                          className={
-                            "card-badge " +
-                            (e.draft.status === "archived"
-                              ? "archived"
-                              : e.published && !changed
-                                ? "published"
-                                : "draft")
-                          }
-                        >
-                          {e.draft.status === "archived"
-                            ? "Arkiverat utkast"
-                            : changed
-                              ? "Opublicerade ändringar"
-                              : e.published
-                                ? "Publicerad"
-                                : "Utkast"}
-                        </span>
-                      </button>
-                      <div className="card-body">
-                        <div className="card-title">
-                          <h2>{e.draft.name}</h2>
-                          <span>
-                            {e.draft.kind === "menu"
-                              ? `${e.draft.dishes.length} rätter`
-                              : e.draft.kind === "video"
-                                ? "Film"
-                                : "Bild"}
-                          </span>
-                        </div>
-                        <p>{scheduleText(e.draft)}</p>
-                        <div className="card-actions">
-                          <button onClick={() => setEditing(e)}>
-                            Redigera meny <span>→</span>
-                          </button>
-                          <button
-                            className="text-button"
-                            onClick={() => duplicate(e)}
-                            aria-label={"Duplicera " + e.draft.name}
-                          >
-                            Duplicera
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-              {loaded && !filtered.length ? (
-                <div className="empty-state">
-                  <h2>Här finns plats för nästa meny.</h2>
-                  <p>Skapa en meny eller ändra sökningen.</p>
-                  <button onClick={create}>Skapa meny</button>
-                </div>
-              ) : null}
-              <div className="bottom-tip">
-                <span>✦</span>
-                <p>
-                  <strong>Du behöver inte formge något.</strong> Lägg in rättens
-                  namn, ingredienser och pris. Layouten följer med automatiskt.
-                </p>
-              </div>
-            </>
-          ) : null}
-          {tab === "schedule" ? (
-            <>
-              <section className="panel">
-                <div className="section-heading">
+              {showSchedule && tab === "lunch" ? (
+                <section className="panel">
                   <h2>Publicerat veckoschema</h2>
-                  <span className="badge">Europe/Stockholm</span>
-                </div>
-                <p className="help">
-                  Schemalagda poster går före grundvisningen. Överlappande
-                  poster växlar i angiven ordning. Datumintervall gäller utöver
-                  veckoschemat.
-                </p>
-                <div className="week-grid">
-                  {DAYS.map((day, i) => (
-                    <div className="week-day" key={day}>
-                      <h3>{day}</h3>
-                      {published
-                        .filter(
-                          (m) =>
-                            m.status === "active" &&
-                            m.mode === "scheduled" &&
-                            m.days.includes(i),
-                        )
-                        .sort((a, b) => a.startTime.localeCompare(b.startTime))
-                        .map((m) => (
-                          <button
-                            key={m.id}
-                            className="schedule-slot"
-                            onClick={() =>
-                              setEditing(entries.find((e) => e.id === m.id)!)
-                            }
-                          >
-                            <strong>{m.name}</strong>
-                            <span>
-                              {m.startTime}–{m.endTime}
-                              {m.startTime > m.endTime ? " (+1 dag)" : ""}
-                            </span>
-                            {m.startDate || m.endDate ? (
-                              <small>
-                                {m.startDate || "Nu"} →{" "}
-                                {m.endDate || "Tills vidare"}
-                              </small>
-                            ) : null}
-                          </button>
-                        ))}
-                      <span className="week-fallback">
-                        I övrigt: grundvisning
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-              <section className="panel">
-                <div className="section-heading">
-                  <h2>Vad visas vid en viss tid?</h2>
+                  <p className="help">
+                    Lunchmenyer och Veckans tips har egna scheman. Tipsmenyn
+                    ligger kvar varje dag.
+                  </p>
+                  <div className="week-grid">
+                    {DAYS.map((day, i) => (
+                      <div className="week-day" key={day}>
+                        <h3>{day}</h3>
+                        {published
+                          .filter(
+                            (m) =>
+                              m.group !== "tips" &&
+                              m.status === "active" &&
+                              m.days.includes(i),
+                          )
+                          .sort((a, b) =>
+                            a.startTime.localeCompare(b.startTime),
+                          )
+                          .map((m) => (
+                            <button
+                              className="schedule-slot"
+                              key={m.id}
+                              onClick={() =>
+                                setEditing(entries.find((e) => e.id === m.id)!)
+                              }
+                            >
+                              <strong>{m.name}</strong>
+                              <span>{scheduleText(m)}</span>
+                            </button>
+                          ))}
+                      </div>
+                    ))}
+                  </div>
                   <label>
-                    Datum och tid (Sverige)
+                    Förhandsgranska datum och tid (Sverige)
                     <input
                       type="datetime-local"
                       value={previewTime}
                       onChange={(e) => setPreviewTime(e.target.value)}
                     />
                   </label>
-                </div>
-                {!previewDate ? (
-                  <div className="notice error">
-                    Tiden finns inte i svensk lokal tid. Välj en annan tid.
+                  {previewDate ? (
+                    <FitCanvas>
+                      <MenuBoard
+                        items={playlist(published, previewDate)}
+                        settings={settings}
+                      />
+                    </FitCanvas>
+                  ) : (
+                    <p role="alert">
+                      Den valda tiden finns inte i svensk lokal tid.
+                    </p>
+                  )}
+                </section>
+              ) : (
+                <>
+                  <div className="list-toolbar">
+                    <label className="checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={archived}
+                        onChange={(e) => setArchived(e.target.checked)}
+                      />{" "}
+                      Visa arkiverade
+                    </label>
+                    <input
+                      aria-label="Sök meny"
+                      placeholder="Sök meny…"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
                   </div>
-                ) : scheduled.length ? (
-                  <div className="schedule-previews">
-                    {scheduled.map((item) => (
-                      <div key={item.key}>
-                        <h3>
-                          {item.menu.name}{" "}
-                          {item.pages > 1 ? `· sida ${item.page + 1}` : ""}
-                        </h3>
-                        {item.menu.kind === "menu" ? (
-                          <FitCanvas>
-                            <MenuCanvas
-                              menu={item.menu}
-                              dishes={item.dishes}
-                              page={item.page}
-                              pages={item.pages}
-                            />
-                          </FitCanvas>
-                        ) : (
-                          <p>
-                            {item.menu.kind === "video" ? "MP4-film" : "Bild"}{" "}
-                            visas här.
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                  <div className="menu-grid">
+                    {filtered.map((e) => {
+                      const changed =
+                        e.published &&
+                        JSON.stringify(e.draft) !== JSON.stringify(e.published);
+                      return (
+                        <article className="menu-card" key={e.id}>
+                          <div className="card-body">
+                            <span className="badge">
+                              {changed
+                                ? "Opublicerade ändringar"
+                                : e.published
+                                  ? "Publicerad"
+                                  : "Utkast"}
+                              {e.draft.status === "archived"
+                                ? " · Arkiverat utkast"
+                                : ""}
+                            </span>
+                            <h2>{e.draft.name}</h2>
+                            <p className="menu-price">
+                              {formatPrice(e.draft.price)}{" "}
+                              <span>· {e.draft.dishes.length} rätter</span>
+                            </p>
+                            <p className="help">{scheduleText(e.draft)}</p>
+                            <div className="card-actions">
+                              <button
+                                aria-label={`Redigera ${e.draft.name}`}
+                                onClick={() => setEditing(e)}
+                              >
+                                Redigera meny →
+                              </button>
+                              {tab !== "tips" ? (
+                                <button
+                                  className="text-button"
+                                  onClick={() => duplicate(e)}
+                                >
+                                  Duplicera
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
-                ) : (
-                  <div className="empty-state">
-                    Välkomstskärmen visas. Ingen publicerad meny gäller vid den
-                    valda tiden.
-                  </div>
-                )}
+                  {loaded && !filtered.length ? (
+                    <p className="empty-state">Inga menyer matchar ditt val.</p>
+                  ) : null}
+                </>
+              )}
+              <section className="panel overview-preview">
+                <h2>Skärmen just nu</h2>
+                <FitCanvas>
+                  <MenuBoard items={current} settings={settings} />
+                </FitCanvas>
               </section>
             </>
-          ) : null}
-          {tab === "settings" ? (
+          ) : (
             <>
-              <section className="panel settings-panel">
-                <span className="section-number">SÄKERHETSKOPIOR</span>
-                <h2>En kopia att ta med.</h2>
-                <p>
-                  Exporten innehåller alla menyer, utkast, publicerade versioner
-                  och uppladdade filer. Spara den på ett USB-minne eller en
-                  annan dator.
+              <section className="panel">
+                <h2>Bakgrundsfärg</h2>
+                <p className="help">
+                  En färg för hela skärmen. Textfärgen anpassas automatiskt för
+                  kontrast.
                 </p>
-                <a className="button primary" href="/api/backup" download>
+                <ColorPicker
+                  value={settingsDraft.backgroundColor}
+                  onChange={(backgroundColor) =>
+                    setSettingsDraft((old) => ({ ...old, backgroundColor }))
+                  }
+                />
+                <label>
+                  Informationsrad
+                  <input
+                    value={settingsDraft.information}
+                    maxLength={130}
+                    onChange={(e) =>
+                      setSettingsDraft((old) => ({
+                        ...old,
+                        information: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <button
+                  className="primary"
+                  disabled={
+                    busy ||
+                    JSON.stringify(settings) === JSON.stringify(settingsDraft)
+                  }
+                  onClick={() => void saveSettings()}
+                >
+                  Spara inställningar
+                </button>
+              </section>
+              <section className="panel">
+                <h2>Säkerhetskopior</h2>
+                <p>
+                  Exporten innehåller menyer, utkast, publicerade versioner och
+                  gemensamma inställningar.
+                </p>
+                <a className="button" href="/api/backup" download>
                   Hämta säkerhetskopia ↓
                 </a>
                 <hr />
-                <h3>Återställ från en säkerhetskopia</h3>
-                <p>
-                  Nuvarande innehåll säkerhetskopieras innan återställningen.
-                  Välj bara en säkerhetskopia från Planens Menysystem.
-                </p>
-                <label className="button file-button">
-                  {restoring ? "Återställer…" : "Välj säkerhetskopia"}
+                <label>
+                  Återställ säkerhetskopia
                   <input
-                    aria-label="Återställ säkerhetskopia"
                     type="file"
                     accept=".json,application/json"
-                    disabled={restoring}
+                    disabled={busy}
                     onChange={(e) => {
                       void restore(e.target.files?.[0]);
                       e.target.value = "";
@@ -522,42 +465,31 @@ export function App() {
                   />
                 </label>
                 <p className="help">
-                  Testversion: högst 50 MB per mediefil och 150 MB media per
-                  export. De senaste 30 automatiska databaskopiorna sparas
-                  lokalt. Media behålls separat och rensas inte automatiskt.
+                  Version 0.2 använder en ny testdatabas. Version 0.1 och dess
+                  säkerhetskopior importeras inte.
                 </p>
               </section>
-              <section className="panel settings-panel">
-                <span className="section-number">OM SYSTEMET</span>
-                <h2>Lokalt, enkelt och ditt.</h2>
-                <p>Version 0.1 · TypeScript, React, Node.js och SQLite.</p>
+              <section className="panel">
+                <h2>Skärmvisning</h2>
                 <p>
-                  All visning och lagring sker på datorn. Inga externa typsnitt,
-                  konton eller molntjänster används av programmet.
+                  Stäng Windowsgenvägens kioskläge med <strong>Alt + F4</strong>
+                  .
                 </p>
-                <p className="help">
-                  Windowsdata sparas i %LOCALAPPDATA%\\Planens Menysystem\\Data.
-                  Programuppdateringar ska inte skriva över denna mapp.
-                </p>
-                <p className="help">
-                  Exempelmenyerna och priserna är demonstrationsinnehåll.
-                  Kontrollera och publicera endast sådant ni vill visa.
-                </p>
+                <p>Version 0.2.0 · Lokal visning utan internet.</p>
               </section>
             </>
-          ) : null}
-          <footer className="app-footer">
-            <span>PLANENS RESTAURANG</span>
-            <span>Gjort för en enklare vardag.</span>
-          </footer>
+          )}
         </main>
       </div>
       {editing ? (
         <Editor
           key={editing.id}
           entry={editing}
-          onClose={() => setEditing(null)}
+          entries={entries}
+          settings={settings}
+          onSettings={onSettings}
           onSaved={onSaved}
+          onClose={() => setEditing(null)}
         />
       ) : null}
     </div>

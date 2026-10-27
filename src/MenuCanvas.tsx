@@ -1,11 +1,27 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { formatPrice, type Menu } from "../shared/model";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  GROUPS,
+  HEADINGS,
+  formatPrice,
+  DEFAULT_SETTINGS,
+  type Group,
+  type Settings,
+  type PlaylistItem,
+} from "../shared/model";
 export function FitCanvas({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [scale, setScale] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current!;
-    const obs = new ResizeObserver(() => setScale(el.clientWidth / 1920));
+    const measure = () => setScale(el.clientWidth / 1920);
+    measure();
+    const obs = new ResizeObserver(measure);
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
@@ -17,82 +33,121 @@ export function FitCanvas({ children }: { children: ReactNode }) {
     </div>
   );
 }
-export function MenuCanvas({
-  menu,
-  dishes,
-  page = 0,
-  pages = 1,
+export function MenuField({
+  group,
+  item,
   onOverflow,
 }: {
-  menu: Menu;
-  dishes: Menu["dishes"];
-  page?: number;
-  pages?: number;
+  group: Group;
+  item?: PlaylistItem;
   onOverflow?: (overflow: boolean) => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !onOverflow) return;
-    const measure = () =>
+    let active = true;
+    const measure = () => {
+      if (!active) return;
       onOverflow(
-        el.scrollHeight > el.clientHeight + 2 ||
-          (() => {
-            const title = el.closest("article")?.querySelector("h1");
-            return !!title && title.scrollWidth > title.clientWidth + 2;
-          })() ||
-          [...el.querySelectorAll<HTMLElement>(".dish-name,.dish-info")].some(
-            (d) => d.scrollWidth > d.clientWidth + 2,
+        [
+          ...el.querySelectorAll<HTMLElement>(
+            ".field-title,.field-dishes,.dish-name,.dish-info",
           ),
+        ].some(
+          (x) =>
+            x.scrollHeight > x.clientHeight + 2 ||
+            x.scrollWidth > x.clientWidth + 2,
+        ),
       );
+    };
     measure();
     void document.fonts.ready.then(measure);
-    const obs = new ResizeObserver(measure);
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [dishes, menu.title, onOverflow]);
+    return () => {
+      active = false;
+    };
+  }, [item, onOverflow]);
   return (
-    <article
-      className={"menu-canvas " + (menu.media ? "custom-bg" : "")}
-      style={
-        menu.media
-          ? {
-              backgroundImage: `linear-gradient(rgba(252,248,238,.9),rgba(252,248,238,.9)),url("/media/${menu.media}")`,
-            }
-          : undefined
-      }
+    <section
+      className={`board-field field-${group}`}
+      ref={ref}
+      aria-label={HEADINGS[group]}
     >
-      <div className="menu-frame" />
-      <header className="menu-heading">
-        <span className="menu-brand">PLANENS</span>
-        <span className="menu-eyebrow">RESTAURANG & MÖTESPLATS</span>
-        <h1>{menu.title || "Din menyrubrik"}</h1>
-        <span className="menu-rule" />
-      </header>
-      <div className="menu-dishes" ref={ref}>
-        {dishes.length ? (
-          dishes.map((d) => (
-            <section className="menu-dish" key={d.id}>
-              <div className="dish-top">
-                <h2 className="dish-name">{d.name || "Rättens namn"}</h2>
-                <span className="dish-dots" />
-                <strong>{formatPrice(d.price)}</strong>
-              </div>
+      <h2 className="field-title">
+        {HEADINGS[group]}
+        {item ? ` ${formatPrice(item.menu.price)}` : ""}
+      </h2>
+      <div className="field-dishes">
+        {item ? (
+          item.dishes.map((d) => (
+            <div className="menu-dish" key={d.id}>
+              <h3 className="dish-name">{d.name || "Rättens namn"}</h3>
               {d.info ? <p className="dish-info">{d.info}</p> : null}
-            </section>
+            </div>
           ))
         ) : (
-          <p className="menu-placeholder">
-            Lägg till din första rätt för att börja.
-          </p>
+          <p className="field-empty">Fråga oss gärna om menyn.</p>
         )}
       </div>
-      <footer className="menu-footer">
-        <span>Välkommen till bords.</span>
-        <span>
-          {pages > 1 ? `${page + 1} / ${pages}` : "PLANENS RESTAURANG"}
+      {item && item.pages > 1 ? (
+        <span className="page-marker">
+          {item.page + 1} / {item.pages}
         </span>
-      </footer>
+      ) : null}
+    </section>
+  );
+}
+function RotatingField({
+  group,
+  items,
+}: {
+  group: Group;
+  items: PlaylistItem[];
+}) {
+  const signature = JSON.stringify(items);
+  const [position, setPosition] = useState({ signature, index: 0 });
+  const index =
+    position.signature === signature
+      ? position.index % Math.max(1, items.length)
+      : 0;
+  const item = items[index];
+  useEffect(() => {
+    if (items.length < 2 || !item) return;
+    const timer = setTimeout(
+      () => setPosition({ signature, index: (index + 1) % items.length }),
+      item.menu.duration * 1000,
+    );
+    return () => clearTimeout(timer);
+  }, [signature, index, item?.menu.duration]);
+  return <MenuField group={group} item={item} />;
+}
+export function MenuBoard({
+  items,
+  settings = DEFAULT_SETTINGS,
+}: {
+  items: PlaylistItem[];
+  settings?: Settings;
+}) {
+  const hex = settings.backgroundColor.slice(1);
+  const rgb = [0, 2, 4]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const light = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722 > 0.3;
+  return (
+    <article
+      className={`menu-board ${light ? "board-light" : "board-dark"}`}
+      style={{ backgroundColor: settings.backgroundColor }}
+    >
+      <header className="board-information">{settings.information}</header>
+      <div className="board-fields">
+        {GROUPS.map((group) => (
+          <RotatingField
+            key={group}
+            group={group}
+            items={items.filter((i) => i.menu.group === group)}
+          />
+        ))}
+      </div>
     </article>
   );
 }

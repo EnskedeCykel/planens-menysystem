@@ -1,63 +1,64 @@
-# planens-menysystem
-lokalt kört menysystem för deras skärm
+# Planens Menysystem · testversion 0.2.0
 
-## Planens Restaurang · första versionen
+Lokalt menysystem för Windows och en restaurangskärm. TypeScript, React, Node.js 24 och SQLite. Ingen Apache, molntjänst eller internetanslutning behövs för daglig drift.
 
-Lokalt menysystem för en Windowsdator och en skärm. Personalen skriver in **rättens namn, ingredienser/info och pris**. Programmet sköter formgivningen och visar rätt meny enligt svensk tid.
+Begärt av: Per. Uppdaterat: 2026-10-27.
 
-**Begärt av:** Per · **Startat:** 2026-10-26.
+## Installera eller uppdatera på Windows
 
-Styrande krav och beslut: [Styrdokument v0.1 i Notion](https://app.notion.com/p/405c4d5afd16816aaa2fe0f3282d8f03).
+1. Hämta senaste gröna **Planens-Menysystem-Windows-0.2.0** under GitHub Actions. Packa upp ZIP-filen.
+2. Stäng skärmvisningen med **Alt + F4** och stäng administrationen.
+3. Kör **Planens-Menysystem-Setup-0.2.0.exe**. Du behöver inte avinstallera 0.1 först. Installatören stoppar endast denna installations bakgrundsserver innan filerna uppdateras.
+4. Öppna **Hantera menyer**. Kontrollera exempelmenyerna, redigera och publicera.
+5. Öppna **Visa meny på skärm**. Windowsgenvägen startar Edge i kioskläge; **Alt + F4** stänger det. Länken från administrationen öppnar en vanlig webbläsarflik.
 
-### Installera och testa på Windows
+Node.js, SQLite och Git behöver inte installeras separat. Installatören är osignerad. Verifiera installation och faktisk skärm på laptopen innan restaurangdrift. Automatisk skärmstart efter Windowsinloggning kan väljas i installationen.
 
-Ingen separat installation av Node.js, Git, SQLite eller Apache behövs när installationspaketet används.
+**0.2 börjar med nya opublicerade testmenyer.** Versionen använder `planens-v2.sqlite` och importerar inte 0.1-data eller gamla säkerhetskopior. Den gamla databasfilen lämnas kvar. Ingen migrering eller bakåtkompatibilitet ingår före v1.0.
 
-1. Öppna repots **Actions** och välj det senaste gröna körresultatet för **Testa och bygg Windowsversion**.
-2. Hämta artefakten **Planens-Menysystem-Windows-0.1.0**, packa upp ZIP-filen och kör **Planens-Menysystem-Setup-0.1.0.exe**.
-3. Öppna genvägen **Hantera menyer**. De medföljande menyerna är opublicerade exempel. Ändra och kontrollera dem före publicering.
-4. Välj meny, skriv in rätter och priser, kontrollera schema och förhandsgranskning och klicka **Publicera**.
-5. Öppna **Visa meny på skärm** för Edge i helskärm. **Alt+F4** stänger skärmfönstret.
+## Arbeta med menyerna
 
-Under installationen kan automatisk skärmstart efter Windowsinloggning väljas. Det kräver att Windows faktiskt loggar in. TV:ns återstart, rätt HDMI-ingång, viloläge och strömbeteende måste ställas in separat. Windowsinstallatören är osignerad och Windows kan visa en säkerhetsvarning. Paketet ska provas på den faktiska laptopen innan restaurangdrift.
+- **Lunchmenyer:** olika luncher med veckodagar, tider och valfria datumintervall.
+- **Tipsmeny:** en gemensam meny, samma varje dag. Inget schema.
+- **Veckans tips:** egna schemalagda erbjudanden; ange datumintervall för respektive vecka.
+- Varje meny har ett gemensamt redigerbart pris som visas i den fasta rubriken, exempelvis **Dagens lunch 149:-**.
+- Varje rätt har bara **Rättens namn** och **Info**. Ordning och duplicering stöds.
+- Spara utkast först eller publicera direkt. Sparade utkast ändrar inte det publicerade innehållet.
+- **När ska det visas?** ligger först i editorn. Tipsmenyn har ingen schemasektion.
+- Bakgrundsfärg väljs med färgrutor och sparas separat, gemensamt för hela skärmen. Textfärgen anpassas för kontrast. Ingen bakgrundsbild eller typväljare finns.
+- Den gemensamma informationsraden ändras under kugghjulet **Inställningar**. Veckoschema nås under Lunchmenyer.
 
-En GitHub-release kan senare samla ett godkänt paket. Ett byggresultat i Actions är en testleverans, inte en utgiven release.
+## Skärmen
 
-### Vad ingår?
+Tre fasta fält visas samtidigt: Dagens lunch till vänster, Tipsmeny till höger och Veckans tips längst ned. Ingen restauranghuvudrubrik. Informationsraden ligger överst.
 
-- Menybibliotek, fem exempel på lunchmenyer, kvällsmeny och grundvisning.
-- Textmeny med separat bakgrundsbild; fast liggande 1920×1080-layout.
-- Tre fält per rätt, duplicering och ändrad ordning.
-- Separata utkast och publicerade versioner; skydd mot tyst överskrivning från andra fönster.
-- Veckodagar, klockslag, datumintervall och visning över midnatt.
-- Schemalagt innehåll före grundvisning. Samtidiga poster roterar i vald ordning.
-- Automatisk sidindelning mellan rätter och kontroll av textutrymme i förhandsgranskningen.
-- Bilder och MP4 utan ljud. Videouppspelning måste kontrolleras med riktiga filer.
-- Automatisk databaskopia före ändring samt full export och återställning med media.
+Varje fält väljer och roterar sitt innehåll oberoende. Lunchbyte släcker inte de andra fälten. Flera samtidiga menyer sorteras efter ordning och namn inom sitt fält. Långa menyer delas mellan hela rätter; textstorleken minskas inte. Editorn mäter alla sidor före publicering och blockerar text som inte ryms. Förhandsgranskningen visar det redigerade fältet oavsett dess schema; övriga fält följer aktuell publicering.
 
-### Data och säkerhetskopior
+Svensk tid (`Europe/Stockholm`) inklusive sommartid. Starttid ingår, sluttid ingår inte. Slutdatum ingår. Nattpass hör till startdagen. Tomt fält visar en neutral text och påverkar inte övriga fält. Skärmen hämtar ändringar varje sekund; vid serveravbrott behålls senaste innehåll tills anslutningen återkommer.
+
+Arbetsformat: liggande 1920×1080, proportionellt skalat. Slutlig läsbarhet, skärmformat, Windows viloläge och TV:ns beteende efter strömavbrott ska verifieras på plats.
+
+## Data och säkerhetskopior
 
 Windows: `%LOCALAPPDATA%\Planens Menysystem\Data`.
 
-- `planens.sqlite`: utkast, publicerade menyer och schema.
-- `media/`: uppladdade bakgrunder, bilder och filmer. Filer får unika namn och rensas inte automatiskt.
-- `backups/`: de senaste 30 automatiska databaskopiorna. Dessa använder media i samma datamapp.
-- Export via **Inställningar → Hämta säkerhetskopia** innehåller både innehåll och media. Spara den på en annan enhet.
+- `planens-v2.sqlite`: menyer, publicerade versioner och gemensamma inställningar.
+- `backups/`: senaste 30 automatiska databaskopiorna före ändringar.
+- **Inställningar → Hämta säkerhetskopia** exporterar hela innehållet och inställningarna. Spara en kopia på annan enhet.
+- Återställning validerar hela kopian och tar automatisk backup före ändringen.
 
-Automatisk backup på samma dator ersätter inte extern backup. Programuppdatering och avinstallation ska lämna datamappen orörd. Återställning tar en databasbackup före ändringen och skriver inte över befintlig media med annat innehåll.
+Programuppdatering och avinstallation lämnar datamappen kvar. Originalmedia från tidigare testversion lämnas också orörd. Medieredigeraren och medievisning ingår inte i den förenklade 0.2-editorn.
 
-Testversionens gränser: 50 MB per uppladdad fil, 150 MB samlad media vid export. PNG, JPG, WebP och MP4 stöds. Ingen automatisk videokonvertering. Använd Full HD-video för första testet.
+## Utveckling och kontroller
 
-### För utveckling
-
-Node.js 24 LTS, minst 24.10, och npm behövs enbart på utvecklings-/byggdatorn:
+Node.js 24.10–24.x och npm krävs endast på byggdatorn:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Administration: `http://127.0.0.1:5173`. Server: `http://127.0.0.1:43187`.
+Administration: `http://127.0.0.1:5173`. API: `http://127.0.0.1:43187`.
 
 ```sh
 npm run build
@@ -66,22 +67,8 @@ npm run test:e2e
 npm start
 ```
 
-På Linux används en medföljande testwebbläsare om Playwright Chromium saknas. För webbläsartest på andra system: `npx playwright install chromium`. Detta behövs inte för att använda Windowsprogrammet.
+Efter produktionsbygge finns administration och `/screen` på port 43187. `PLANENS_DATA_DIR` och `PLANENS_PORT` anger separat testmiljö. På Linux används medföljande Chromium för E2E om Playwrights webbläsare saknas.
 
-Efter produktionsbygge finns både administration och `/screen` på `http://127.0.0.1:43187`.
+GitHub Actions verifierar bygg, tester och webbläsarflöde före Windowsbygget. Windowsjobbet paketerar Node-runtime med officiell SHA-256-kontroll, provstartar server/API, kontrollerar uppdateringens stoppskript och kompilerar Inno Setup-installatören. Artefakten sparas 30 dagar. En lyckad byggkedja ersätter inte faktisk installation på måldatorn.
 
-`PLANENS_DATA_DIR` kan ange separat datamapp för test. `PLANENS_PORT` ändrar serverporten. Standarddata på Linux ligger i `~/.planens-menysystem`. `.data/`, SQLite-filer, uppladdad media, loggar och säkerhetskopior ska aldrig checkas in i Git.
-
-### Windowsbygge
-
-GitHub Actions kör typkontroll, byggtest, schematester, lagringstester och webbläsartest före Windowsbygget. Bygget hämtar samma Node 24-version som körs i byggmiljön, verifierar officiell SHA-256-kontrollsumma och inkluderar runtime och licens. Inno Setup skapar ett installationspaket för aktuell användare utan administratörskrav.
-
-### Begränsningar att verifiera på plats
-
-- Slutligt typsnitt, kontrast, läsavstånd, upplösning och orientering.
-- Riktiga MP4-filers codec och avkodning på måldatorn.
-- Windowsinstallation, programuppdatering, inloggning/autostart och återhämtning efter strömavbrott.
-- Systemet har endast lokal åtkomst via loopback, ingen fjärradministration.
-- Den lokala servern måste köras för att byta och uppdatera innehåll. Vid tappad serveranslutning behåller en öppen skärm senaste laddade innehåll tills anslutningen återkommer.
-
-Ingen molndrift eller extern tjänst ingår i körningen.
+Styrdokument: https://app.notion.com/p/405c4d5afd16816aaa2fe0f3282d8f03

@@ -21,13 +21,13 @@ test("utkast/publicering är separata, beständiga och skyddar mot gamla version
     const e = store.list()[0];
     assert.equal(e.published, null);
     const p = store.publish(e.id, e.version);
-    const next = store.save({ ...p.draft, title: "Ändrat utkast" }, p.version);
-    assert.notEqual(next.draft.title, next.published?.title);
+    const next = store.save({ ...p.draft, name: "Ändrat utkast" }, p.version);
+    assert.notEqual(next.draft.name, next.published?.name);
     assert.throws(() => store.save(next.draft, p.version), /annat fönster/);
     store.close();
     const reopened = new Store(dir);
     assert.equal(
-      reopened.list().find((x) => x.id === e.id)?.draft.title,
+      reopened.list().find((x) => x.id === e.id)?.draft.name,
       "Ändrat utkast",
     );
     reopened.close();
@@ -42,7 +42,7 @@ test("export och restore inkluderar media och avvisar korrupt backup före ändr
     const name = crypto.randomUUID() + ".png";
     const bytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
     writeFileSync(path.join(dir, "media", name), bytes);
-    const m = { ...newMenu(), media: name };
+    const m = newMenu();
     store.save(m, 0);
     const backup = store.exportBackup();
     const old = store.list();
@@ -54,9 +54,9 @@ test("export och restore inkluderar media och avvisar korrupt backup före ändr
     );
     assert.deepEqual(store.list(), old);
     const e = old[0];
-    store.save({ ...e.draft, title: "Ändrat" }, e.version);
+    store.save({ ...e.draft, name: "Ändrat" }, e.version);
     store.restore(backup);
-    assert.equal(store.list().find((x) => x.id === m.id)?.draft.title, m.title);
+    assert.equal(store.list().find((x) => x.id === m.id)?.draft.name, m.name);
     assert.deepEqual(readFileSync(path.join(dir, "media", name)), bytes);
     assert.ok(store.list().every((e) => e.version > old[0].version));
   } finally {
@@ -75,6 +75,44 @@ test("återställning skriver inte över originalmedia", () => {
     assert.equal(
       readFileSync(path.join(dir, "media", name), "utf8"),
       "original",
+    );
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("gemensam färg och informationsrad följer export, återställning och omstart", () => {
+  const { dir, store } = temp();
+  try {
+    store.saveSettings({
+      backgroundColor: "#FFFFFF",
+      information: "Lunch 09–15",
+    });
+    const backup = store.exportBackup();
+    store.saveSettings({ backgroundColor: "#791C35", information: "Ändrat" });
+    store.restore(backup);
+    assert.deepEqual(store.settings(), backup.settings);
+    assert.throws(() =>
+      store.saveSettings({ backgroundColor: "url(bad)", information: "" }),
+    );
+    assert.deepEqual(store.settings(), backup.settings);
+    store.close();
+    const reopened = new Store(dir);
+    assert.deepEqual(reopened.settings(), backup.settings);
+    reopened.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("en enda Tipsmeny och fast menygrupp", () => {
+  const { dir, store } = temp();
+  try {
+    assert.throws(() => store.save(newMenu("tips"), 0), /redan en Tipsmeny/);
+    const lunch = store.list().find((e) => e.draft.group === "lunch")!;
+    assert.throws(
+      () => store.save({ ...lunch.draft, group: "weekly" }, lunch.version),
+      /inte byta menyfält/,
     );
   } finally {
     store.close();

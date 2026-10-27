@@ -1,37 +1,26 @@
-# Genomförande och verifiering
+# Tre menyfält · v0.2
 
-Datum: 2026-10-26. Begärt av: Per. Projekt för Planens Restaurang.
+Datum: 2026-10-27. Begärt av: Per. Projekt för Planens Restaurang.
 
-## Granskat utgångsläge
+## Ändring
 
-`main` innehöll endast README. Ingen tidigare programkod, databas eller repositoryinstruktion fanns. Notions styrdokument v0.1 inklusive hårdvarukrav lästes. Genomförandeplan sparades där före kodning.
+Tre samtidiga fält ersätter helskärmsrotationen. Lunchmenyer och Veckans tips har oberoende scheman. En ensam Tipsmeny visas varje dag. Varje meny har gemensamt pris; rätterna har namn och info. Rubrikerna är fasta. Bakgrundsbilder, typväljare och redigerbar skärmrubrik är borttagna. Bakgrundsfärg väljs via färgrutor och gäller hela skärmen. Informationsrad finns kvar utan restauranghuvudrubrik.
 
-## Beroendekedja
+Editorn börjar med 01. När ska det visas? för schemalagda grupper. Tipsmenyn börjar direkt med meny/rätter. Veckoschema nås under Lunchmenyer och Inställningar via kugghjul.
 
-`shared/model.ts` definierar data, validering, sidindelning och schemalogik. Reacts redigering skickar utkast till den lokala HTTP-servern. `server/store.ts` lagrar utkast och publicerat separat i SQLite. Skärmvyn läser endast publicerade poster från servern och roterar de sidor som gäller just nu. Databaskopior tas före ändringar; export innehåller även media.
+## Dataväg
 
-Servern binder till 127.0.0.1, validerar Host, kräver samma Origin vid skrivning, sätter CSP och tillåter enbart validerade medienamn och filtyper. Servervalidering kompletteras med fysisk textmätning i React före publicering. Fast 1920×1080-layout skalas proportionerligt till skärm/förhandsgranskning.
+React-editor → lokal PUT /api/entries → SQLite-utkast → POST /api/publish → publicerad meny → GET /api/screen → tre oberoende fält.
 
-## Arbetsordning
+Gemensam färg och informationsrad → PUT /api/settings → SQLite metadata → samma skärm-API. Färgen sparas med en separat tydlig knapp. Utkast/publicering för menyer och versionskontroll finns kvar. Backup schema 2 inkluderar gemensamma inställningar.
 
-1. Datamodell och validering.
-2. SQLite, utkast/publicering, låsning med version och backup.
-3. Lokal HTTP-server och media med videointervall.
-4. React-administration och fast skärmvy.
-5. Veckovy, förhandsgranskning vid datum/tid, rotation och felhantering.
-6. Windowsstart, installationsdefinition och CI-byggkedja.
-7. Typkontroll, test och webbläsarverifiering. Resultaten dokumenteras i PR.
+`planens-v2.sqlite` är en ny testdatabas. Ingen bakåtkompatibilitet behövs före 1.0 enligt beställaren. Tidigare originaldatabas raderas inte.
 
-## Meningsfulla kontroller
+## Verifiering
 
-- Exakt schemabyte; grundvisning; överlapp; arkiv; datum; nattpass; svensk sommar-/vintertid.
-- Utkast påverkar inte publicerat. Föråldrad version nekas. Innehåll överlever serveromstart.
-- Export/återställning med media. Korrupt backup avvisas före ändring. Originalmedia skrivs inte över.
-- Browser: ändra rätt/pris → spara utkast → publicera → skärm. Kontroll av mobilläge och JavaScript-fel.
-- HTTP: Origin/Host-skydd, felaktig mediefil och intervall för video.
+- Schema: tre oberoende fält, överlapp i rätt grupp, veckodatum, nattpass, svensk sommar-/vintertid, arkivering och gemensamt pris.
+- Lagring: utkast/publicering, versionskonflikter, omstart, backup/restore inklusive färg/informationsrad och Tipsmeny som ensam post.
+- Webbläsare: ändra/publicera i alla tre grupper → tre samtidiga fält; utkastpris påverkar inte publicerat; gemensam färg uppdaterar öppen skärm; fysisk textmätning blockerar för hög text; mobilvy.
+- Windows: samma AppId för uppdatering, stoppskript begränsat till installationens egen node.exe, parserkontroll och paketerad runtime/provstart i CI. Installation på laptopen återstår tills användaren provat.
 
-## Införande och återställning
-
-Arbete görs i `feature/first-local-version` och PR till main. En plan är inte en verifierad Windowsinstallation. Windowsartefakt får bara beskrivas som byggd när byggjobbet lyckats. Ingen release publiceras automatiskt.
-
-Data ligger utanför installationen. Behåll export före uppdatering. Backa programversion separat från innehållet. För att återgå till tidigare innehåll används en känd export eller en automatisk databaskopia tillsammans med oförändrat mediaarkiv, med servern stoppad om filer återställs manuellt.
+Layoutkontroll använder samma MenuField-komponent i förhandsgranskning, skärm och mätning. Samtliga sidor mäts före publicering; fast typografi och sidindelning mellan rätter. Inga externa typsnitt eller resurser hämtas vid körning.

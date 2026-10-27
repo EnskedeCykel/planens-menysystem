@@ -9,10 +9,8 @@ import assert from "node:assert/strict";
 const dir = await mkdtemp(path.join(os.tmpdir(), "planens-e2e-"));
 const port = 43209;
 const base = `http://127.0.0.1:${port}`;
-let server;
+let server, browser, testBrowser;
 let logs = "";
-let browser;
-let testBrowser;
 async function start() {
   server = spawn(process.execPath, ["dist/server.mjs"], {
     env: { ...process.env, PLANENS_DATA_DIR: dir, PLANENS_PORT: String(port) },
@@ -22,20 +20,18 @@ async function start() {
   server.stderr.on("data", (d) => (logs += d));
   for (let i = 0; i < 80; i++) {
     try {
-      const r = await fetch(base + "/api/health");
-      if (r.ok) return;
+      if ((await fetch(base + "/api/health")).ok) return;
     } catch {}
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error("Server start failed: " + logs);
+  throw Error(logs);
 }
 async function stop() {
-  if (server?.exitCode === null) {
+  if (server?.exitCode === null)
     await new Promise((resolve) => {
       server.once("exit", resolve);
       server.kill("SIGTERM");
     });
-  }
 }
 async function call(url, method = "GET", body) {
   const r = await fetch(base + url, {
@@ -47,29 +43,56 @@ async function call(url, method = "GET", body) {
 }
 try {
   await start();
-  const csrf = await fetch(base + "/api/publish", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Origin: "https://example.com",
-    },
-    body: "{}",
-  });
-  assert.equal(csrf.status, 403);
-  const hostStatus = await new Promise((resolve) => {
-    http.get(
-      base + "/api/health",
-      { headers: { Host: "attacker.example" } },
-      (res) => {
-        res.resume();
-        resolve(res.statusCode);
-      },
-    );
-  });
-  assert.equal(hostStatus, 403);
+  assert.equal(
+    (
+      await fetch(base + "/api/publish", {
+        method: "POST",
+        headers: {
+          Origin: "https://example.com",
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    await new Promise((resolve) =>
+      http.get(
+        base + "/api/health",
+        { headers: { Host: "attacker.example" } },
+        (r) => {
+          r.resume();
+          resolve(r.statusCode);
+        },
+      ),
+    ),
+    403,
+  );
   const entries = (await call("/api/entries")).data;
   assert.equal(entries.length, 7);
   assert.ok(entries.every((e) => !e.published));
+  assert.equal(entries.filter((e) => e.draft.group === "tips").length, 1);
+  const lunch = entries.find((e) => e.draft.name === "Måndagslunch");
+  await call("/api/entries", "PUT", {
+    menu: {
+      ...lunch.draft,
+      days: [0, 1, 2, 3, 4, 5, 6],
+      startTime: "00:00",
+      endTime: "23:59",
+    },
+    version: lunch.version,
+  });
+  const weekly = entries.find((e) => e.draft.group === "weekly");
+  await call("/api/entries", "PUT", {
+    menu: {
+      ...weekly.draft,
+      days: [0, 1, 2, 3, 4, 5, 6],
+      startTime: "00:00",
+      endTime: "23:59",
+    },
+    version: weekly.version,
+  });
   let executablePath = process.env.PLANENS_BROWSER;
   if (
     !executablePath &&
@@ -86,23 +109,32 @@ try {
     ...(executablePath ? { executablePath } : {}),
   });
   const page = await browser.newPage({
-    viewport: { width: 1440, height: 1000 },
+    viewport: { width: 1600, height: 1000 },
   });
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(12000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(base);
-  await page.getByRole("heading", { name: "Dina menyer" }).waitFor();
+  await page
+    .getByRole("heading", { name: "Lunchmenyer", exact: true })
+    .waitFor();
   await page
     .getByRole("button", { name: "Redigera Måndagslunch", exact: true })
     .click();
-  await page.getByLabel("Rubrik på skärmen").fill("Måndagens testlunch");
   await page
     .getByLabel("Rättens namn", { exact: true })
     .first()
     .fill("Testad fiskrätt");
-  await page.getByLabel("Pris (kr)", { exact: true }).first().fill("149,50");
-  await page.getByLabel("Visning", { exact: true }).selectOption("always");
+  await page.getByLabel("Gemensamt pris (kr)", { exact: true }).fill("149");
+  assert.equal(await page.getByLabel("Rubrik på skärmen").count(), 0);
+  assert.equal(await page.getByLabel("Typ av visning").count(), 0);
+  assert.equal(await page.locator('input[type="file"]').count(), 0);
+  assert.equal(
+    await page
+      .getByRole("heading", { name: "01. När ska det visas?", exact: true })
+      .count(),
+    1,
+  );
   await page.getByRole("button", { name: "Spara utkast", exact: true }).click();
   await page
     .getByRole("status")
@@ -111,93 +143,182 @@ try {
   assert.equal((await call("/api/screen")).data.playlist.length, 0);
   await page.getByRole("button", { name: "Publicera", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Publicerat." }).waitFor();
+  await page
+    .getByRole("button", { name: "← Lunchmenyer", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Tipsmeny", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Redigera Tipsmeny", exact: true })
+    .click();
+  assert.equal(
+    await page.getByRole("heading", { name: "01. När ska det visas?" }).count(),
+    0,
+  );
+  await page.getByLabel("Gemensamt pris (kr)").fill("159");
+  await page.getByRole("button", { name: "Publicera", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Publicerat." }).waitFor();
+  await page.getByRole("button", { name: "← Tipsmeny", exact: true }).click();
+  await page.getByRole("button", { name: "Veckans tips", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Redigera Veckans tips", exact: true })
+    .click();
+  await page.getByLabel("Gemensamt pris (kr)").fill("189");
+  await page.getByRole("button", { name: "Publicera", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Publicerat." }).waitFor();
   const screen = await browser.newPage({
     viewport: { width: 1920, height: 1080 },
   });
+  screen.on("pageerror", (e) => errors.push(e.message));
   await screen.goto(base + "/screen");
-  await screen.getByRole("heading", { name: "Måndagens testlunch" }).waitFor();
-  await screen.getByText("149,50 kr").waitFor();
+  await screen
+    .getByRole("heading", { name: "Dagens lunch 149:-", exact: true })
+    .waitFor();
+  await screen
+    .getByRole("heading", { name: "Tipsmeny 159:-", exact: true })
+    .waitFor();
+  await screen
+    .getByRole("heading", { name: "Veckans tips 189:-", exact: true })
+    .waitFor();
+  assert.equal(await screen.getByText("149 kr", { exact: true }).count(), 0);
+  assert.equal(await screen.getByText("PLANENS", { exact: true }).count(), 0);
   await mkdir("test-results", { recursive: true });
   await screen.screenshot({ path: "test-results/screen.png" });
-  await page.getByRole("button", { name: "Alla menyer", exact: false }).click();
-  await page.screenshot({ path: "test-results/admin.png" });
-  await page.getByRole("button", { name: "Veckoschema", exact: true }).click();
-  await page.getByRole("heading", { name: "Publicerat veckoschema" }).waitFor();
-  await page.getByRole("button", { name: "Menyer", exact: true }).click();
+  // Global colour saved separately; screen sees it without reload.
+  await page.getByRole("button", { name: "Gräddvit", exact: true }).click();
   await page
-    .getByRole("button", { name: "Redigera Måndagslunch", exact: true })
+    .getByRole("button", { name: "Spara bakgrundsfärg", exact: true })
     .click();
-  await page.getByLabel("Rubrik på skärmen").fill("Det här är bara ett utkast");
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Bakgrundsfärgen är sparad" })
+    .waitFor();
+  await screen.waitForFunction(() =>
+    document.querySelector(".menu-board")?.classList.contains("board-light"),
+  );
+  assert.equal((await call("/api/settings")).data.backgroundColor, "#F6F1E4");
+  await page.getByRole("button", { name: "Mörkgrå", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Spara bakgrundsfärg", exact: true })
+    .click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Bakgrundsfärgen är sparad" })
+    .waitFor();
+  // A new shared price stays a draft until published.
+  await page.getByLabel("Gemensamt pris (kr)").fill("199");
   await page.getByRole("button", { name: "Spara utkast", exact: true }).click();
   await page
     .getByRole("status")
     .filter({ hasText: "Utkastet är sparat" })
     .waitFor();
   await screen.reload();
-  await screen.getByRole("heading", { name: "Måndagens testlunch" }).waitFor();
+  await screen
+    .getByRole("heading", { name: "Veckans tips 189:-", exact: true })
+    .waitFor();
+  await page
+    .getByRole("button", { name: "← Veckans tips", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Lunchmenyer", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Redigera Måndagslunch", exact: true })
+    .click();
+  await page.screenshot({ path: "test-results/editor.png" });
+  // Real measurement blocks a long single dish. No silent clipping on publication.
+  await page
+    .getByLabel("Rättens namn", { exact: true })
+    .first()
+    .fill("W".repeat(80));
+  await page
+    .getByLabel("Info", { exact: true })
+    .first()
+    .fill(Array(50).fill("W").join("\n"));
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Texten ryms inte" })
+    .waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Publicera", exact: true })
+      .isDisabled(),
+    true,
+  );
+  page.once("dialog", (d) => d.accept());
+  await page
+    .getByRole("button", { name: "← Lunchmenyer", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Veckoschema", exact: true }).click();
+  await page
+    .getByRole("heading", { name: "Publicerat veckoschema", exact: true })
+    .waitFor();
+  // Conflict and settings/backup persistence.
   const latest = (await call("/api/entries")).data.find(
-    (e) => e.draft.name === "Måndagslunch",
+    (e) => e.id === lunch.id,
   );
-  const conflict = await call("/api/entries", "PUT", {
-    menu: latest.draft,
-    version: latest.version - 1,
-  });
-  assert.equal(conflict.status, 409);
-  const png = Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWZkAAAAASUVORK5CYII=",
-    "base64",
+  assert.equal(
+    (
+      await call("/api/entries", "PUT", {
+        menu: latest.draft,
+        version: latest.version - 1,
+      })
+    ).status,
+    409,
   );
-  const uploadResponse = await fetch(base + "/api/media", {
-    method: "POST",
-    headers: { Origin: base, "Content-Type": "image/png" },
-    body: png,
-  });
-  assert.equal(uploadResponse.status, 200);
-  const upload = await uploadResponse.json();
-  assert.equal((await fetch(base + "/media/" + upload.name)).status, 200);
-  const invalid = await fetch(base + "/api/media", {
-    method: "POST",
-    headers: { Origin: base, "Content-Type": "image/png" },
-    body: Buffer.from("<script>bad</script>"),
-  });
-  assert.equal(invalid.status, 400);
+  assert.equal(
+    (
+      await call("/api/settings", "PUT", {
+        backgroundColor: "url(bad)",
+        information: "Bad",
+      })
+    ).status,
+    400,
+  );
   const backup = (await call("/api/backup")).data;
-  assert.equal(backup.media.length, 1);
-  const restore = await call("/api/restore", "POST", backup);
-  assert.equal(restore.status, 200);
+  assert.equal(backup.schema, 2);
+  assert.equal(backup.settings.backgroundColor, "#292D30");
+  await call("/api/settings", "PUT", {
+    ...backup.settings,
+    backgroundColor: "#FFFFFF",
+  });
+  assert.equal((await call("/api/restore", "POST", backup)).status, 200);
   await stop();
   await start();
+  assert.equal((await call("/api/settings")).data.backgroundColor, "#292D30");
   const persisted = (await call("/api/entries")).data.find(
-    (e) => e.id === latest.id,
+    (e) => e.draft.group === "weekly",
   );
-  assert.equal(persisted.draft.title, "Det här är bara ett utkast");
-  assert.equal(persisted.published.title, "Måndagens testlunch");
+  assert.equal(persisted.draft.price, "199");
+  assert.equal(persisted.published.price, "189");
   await page.goto(base);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("heading", { name: "Dina menyer" }).waitFor();
+  await page
+    .getByRole("heading", { name: "Lunchmenyer", exact: true })
+    .waitFor();
   assert.equal(
     await page.evaluate(
       () => document.documentElement.scrollWidth > innerWidth,
     ),
     false,
   );
+  await page.screenshot({ path: "test-results/mobile.png" });
   assert.deepEqual(errors, []);
   console.log(
-    "E2E OK: UI → draft → publish → screen; draft isolation; optimistic lock; upload validation; backup/restore; restart persistence; CSRF/Host; mobile overflow.",
+    "E2E OK: three fields, shared prices, drafts/publish, global colour, overflow, schedule, restart, backup, conflicts and mobile.",
   );
 } catch (error) {
   if (browser) {
-    await mkdir("test-results", { recursive: true });
     for (const context of browser.contexts())
-      for (const [i, p] of context.pages().entries())
-        await p
-          .screenshot({ path: `test-results/failure-${i}.png` })
-          .catch(() => {});
+      for (const page of context.pages()) {
+        await page.screenshot({
+          path:
+            "test-results/failure-" + context.pages().indexOf(page) + ".png",
+        });
+        console.log(await page.locator("label").allTextContents());
+      }
   }
   throw error;
 } finally {
   await browser?.close();
-  if (testBrowser) await rm(testBrowser.dir, { recursive: true, force: true });
   await stop();
   await rm(dir, { recursive: true, force: true });
+  if (testBrowser) await rm(testBrowser.dir, { recursive: true, force: true });
 }
