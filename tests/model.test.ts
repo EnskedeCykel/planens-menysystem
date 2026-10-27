@@ -120,3 +120,31 @@ for (const group of ["lunch", "tips", "weekly"] as const)
     assert.deepEqual(pages.flat(), m.dishes);
     assert.ok(pages.every((p) => p.length));
   });
+
+test("fem normallånga lunchrätter inklusive ingredienser ryms på en sida", () => {
+  const m = menu();
+  m.dishes = [
+    [
+      "Carbonada a la criolla",
+      "Argentinsk köttgryta, grönsaker, minimajs och guacamole",
+    ],
+    [
+      "Ångad kycklingbröstfilé",
+      "Currysås, ris, grillad paprika, banan, ananas och rostad mandel",
+    ],
+    ["Pasta Bolognese", "Köttfärssås och parmesan"],
+    ["Panerad fisk", "Remouladsås och kokt potatis"],
+    ["Vegetarisk lasagne", "Tomatsås, grillade grönsaker och ost"],
+  ].map(([name, info]) => ({ id: crypto.randomUUID(), name, info }));
+  assert.equal(paginate(m).length, 1);
+  assert.deepEqual(publicationErrors(m), []);
+});
+
+test("radbrytningar avvisas även på servern", () => {
+  const m = menu();
+  m.dishes[0].info = "Potatis\nSås";
+  assert.ok(publicationErrors(m).length);
+  m.dishes[0].info = "Potatis";
+  m.dishes[0].name = "Fisk\rNy rad";
+  assert.ok(publicationErrors(m).length);
+});

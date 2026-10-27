@@ -475,7 +475,7 @@ export function App() {
                   Stäng Windowsgenvägens kioskläge med <strong>Alt + F4</strong>
                   .
                 </p>
-                <p>Version 0.2.0 · Lokal visning utan internet.</p>
+                <p>Version 0.2.1 · Lokal visning utan internet.</p>
               </section>
             </>
           )}

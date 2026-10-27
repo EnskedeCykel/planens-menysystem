@@ -490,7 +490,7 @@ p {
 .menu-board {
   width: 1920px;
   height: 1080px;
-  padding: 40px 56px;
+  padding: 24px 48px;
   --text: #faf9f4;
   --accent: #ffe08a;
   --line: #ffffff60;
@@ -503,7 +503,7 @@ p {
   --line: #20272950;
 }
 .board-information {
-  height: 90px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -515,10 +515,10 @@ p {
   white-space: nowrap;
 }
 .board-fields {
-  height: 910px;
+  height: 968px;
   display: grid;
   grid-template-columns: 1.45fr 1fr;
-  grid-template-rows: 670px 240px;
+  grid-template-rows: 780px 188px;
 }
 .board-field {
   padding: 25px 25px 18px;
@@ -532,7 +532,7 @@ p {
 .field-weekly {
   grid-column: 1/-1;
   border-top: 2px solid var(--line);
-  padding-top: 18px;
+  padding-top: 12px;
 }
 .field-title {
   font-size: 49px;
@@ -544,21 +544,23 @@ p {
   overflow: hidden;
 }
 .field-dishes {
-  height: 535px;
+  height: 650px;
   overflow: hidden;
 }
 .menu-dish {
-  margin-bottom: 23px;
+  margin-bottom: 18px;
 }
 .dish-name {
   font-size: 38px;
   line-height: 1.18;
   font-weight: 600;
   margin: 0;
-  overflow-wrap: anywhere;
+  white-space: pre;
+  overflow: hidden;
 }
 .dish-info {
-  white-space: pre-line;
+  overflow: hidden;
+  white-space: pre;
   font-size: 28px;
   line-height: 1.28;
   margin: 8px 0 0;
@@ -566,10 +568,10 @@ p {
 }
 .field-weekly .field-title {
   font-size: 44px;
-  margin-bottom: 14px;
+  margin-bottom: 8px;
 }
 .field-weekly .field-dishes {
-  height: 126px;
+  height: 92px;
 }
 .field-weekly .menu-dish {
   margin-bottom: 12px;
@@ -578,7 +580,8 @@ p {
   font-size: 37px;
 }
 .field-weekly .dish-info {
-  white-space: pre-line;
+  overflow: hidden;
+  white-space: pre;
   font-size: 28px;
 }
 .field-empty {
@@ -626,16 +629,16 @@ p {
   color: #fff;
 }
 .layout-check .field-lunch {
-  width: 1070px;
-  height: 670px;
+  width: 1080px;
+  height: 780px;
 }
 .layout-check .field-tips {
-  width: 738px;
-  height: 670px;
+  width: 744px;
+  height: 780px;
 }
 .layout-check .field-weekly {
-  width: 1808px;
-  height: 240px;
+  width: 1824px;
+  height: 188px;
 }
 hr {
   border: 0;
@@ -817,4 +820,36 @@ hr {
   .mini-actions {
     flex-wrap: wrap;
   }
+}
+
+.menu-dish:last-child {
+  margin-bottom: 0;
+}
+.line-limit {
+  font-size: 11px;
+  font-weight: 400;
+  color: #626a67;
+}
+.line-full {
+  color: #972623;
+}
+.line-width-probe {
+  font-family: Arial, sans-serif;
+  font-weight: 400;
+  position: fixed;
+  left: -20000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.line-width-probe .board-field {
+  display: block;
+}
+.line-width-probe .dish-name,
+.line-width-probe .dish-info {
+  display: inline-block;
+  width: max-content;
+  max-width: none;
+  white-space: pre;
+  overflow: visible;
 }

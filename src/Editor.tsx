@@ -13,6 +13,7 @@ import {
   type PlaylistItem,
 } from "../shared/model";
 import { api } from "./api";
+import { SingleLineInput } from "./SingleLineInput";
 import { FitCanvas, MenuBoard, MenuField } from "./MenuCanvas";
 export function ColorPicker({
   value,
@@ -340,28 +341,20 @@ export function Editor({
               {menu.dishes.map((dish, i) => (
                 <div className="dish-editor" key={dish.id}>
                   <div className="dish-fields">
-                    <label>
-                      Rättens namn
-                      <input
-                        value={dish.name}
-                        maxLength={80}
-                        onChange={(e) =>
-                          dishChange(dish.id, "name", e.target.value)
-                        }
-                      />
-                    </label>
-                    <label>
-                      Info
-                      <textarea
-                        aria-label="Info"
-                        rows={2}
-                        value={dish.info}
-                        maxLength={180}
-                        onChange={(e) =>
-                          dishChange(dish.id, "info", e.target.value)
-                        }
-                      />
-                    </label>
+                    <SingleLineInput
+                      label="Rättens namn"
+                      group={menu.group}
+                      kind="name"
+                      value={dish.name}
+                      onChange={(value) => dishChange(dish.id, "name", value)}
+                    />
+                    <SingleLineInput
+                      label="Info"
+                      group={menu.group}
+                      kind="info"
+                      value={dish.info}
+                      onChange={(value) => dishChange(dish.id, "info", value)}
+                    />
                   </div>
                   <div className="mini-actions">
                     <button

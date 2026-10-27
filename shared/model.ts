@@ -65,8 +65,17 @@ export const menuSchema = z
       .array(
         z.object({
           id: z.uuid(),
-          name: z.string().max(80),
-          info: z.string().max(180),
+          name: z
+            .string()
+            .max(500)
+            .regex(
+              /^[^\r\n\t\u2028\u2029]*$/,
+              "Rättens namn måste vara en rad.",
+            ),
+          info: z
+            .string()
+            .max(500)
+            .regex(/^[^\r\n\t\u2028\u2029]*$/, "Info måste vara en rad."),
         }),
       )
       .max(60),
@@ -120,32 +129,13 @@ export function newMenu(group: Group = "lunch"): Menu {
     dishes: [{ id: crypto.randomUUID(), name: "", info: "" }],
   };
 }
-export function dishUnits(d: Menu["dishes"][number], group: Group = "lunch") {
-  const width = group === "lunch" ? 29 : group === "tips" ? 21 : 54;
-  return (
-    Math.max(1, Math.ceil(d.name.length / width)) * 1.25 +
-    (d.info ? Math.ceil(d.info.length / (width + 10)) * 0.85 : 0) +
-    0.65
-  );
-}
-export function capacity(group: Group) {
-  return group === "weekly" ? 4.7 : group === "lunch" ? 14 : 12;
-}
+// Both dish fields are single lines with fixed type sizes. Six pairs fit in an upper
+// column; the bottom field holds one dish. Browser validation also checks real glyph widths.
 export function paginate(menu: Menu): Menu["dishes"][] {
+  const perPage = menu.group === "weekly" ? 1 : 6;
   const pages: Menu["dishes"][] = [];
-  let page: Menu["dishes"] = [];
-  let units = 0;
-  for (const dish of menu.dishes) {
-    const u = dishUnits(dish, menu.group);
-    if (page.length && units + u > capacity(menu.group)) {
-      pages.push(page);
-      page = [];
-      units = 0;
-    }
-    page.push(dish);
-    units += u;
-  }
-  if (page.length) pages.push(page);
+  for (let start = 0; start < menu.dishes.length; start += perPage)
+    pages.push(menu.dishes.slice(start, start + perPage));
   return pages.length ? pages : [[]];
 }
 export function publicationErrors(menu: Menu): string[] {
@@ -157,8 +147,6 @@ export function publicationErrors(menu: Menu): string[] {
   if (!menu.dishes.length) errors.push("Lägg till minst en rätt.");
   menu.dishes.forEach((d, i) => {
     if (!d.name.trim()) errors.push(`Rätt ${i + 1}: ange ett namn.`);
-    if (dishUnits(d, menu.group) > capacity(menu.group))
-      errors.push(`Rätt ${i + 1}: texten är för lång för menyfältet.`);
   });
   return errors;
 }

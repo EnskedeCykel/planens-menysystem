@@ -1,4 +1,4 @@
-# Planens Menysystem · testversion 0.2.0
+# Planens Menysystem · testversion 0.2.1
 
 Lokalt menysystem för Windows och en restaurangskärm. TypeScript, React, Node.js 24 och SQLite. Ingen Apache, molntjänst eller internetanslutning behövs för daglig drift.
 
@@ -6,15 +6,15 @@ Begärt av: Per. Uppdaterat: 2026-10-27.
 
 ## Installera eller uppdatera på Windows
 
-1. Hämta senaste gröna **Planens-Menysystem-Windows-0.2.0** under GitHub Actions. Packa upp ZIP-filen.
+1. Hämta senaste gröna **Planens-Menysystem-Windows-0.2.1** under GitHub Actions. Packa upp ZIP-filen.
 2. Stäng skärmvisningen med **Alt + F4** och stäng administrationen.
-3. Kör **Planens-Menysystem-Setup-0.2.0.exe**. Du behöver inte avinstallera 0.1 först. Installatören stoppar endast denna installations bakgrundsserver innan filerna uppdateras.
+3. Kör **Planens-Menysystem-Setup-0.2.1.exe**. Du behöver inte avinstallera den tidigare versionen först. Installatören stoppar endast denna installations bakgrundsserver innan filerna uppdateras.
 4. Öppna **Hantera menyer**. Kontrollera exempelmenyerna, redigera och publicera.
 5. Öppna **Visa meny på skärm**. Windowsgenvägen startar Edge i kioskläge; **Alt + F4** stänger det. Länken från administrationen öppnar en vanlig webbläsarflik.
 
 Node.js, SQLite och Git behöver inte installeras separat. Installatören är osignerad. Verifiera installation och faktisk skärm på laptopen innan restaurangdrift. Automatisk skärmstart efter Windowsinloggning kan väljas i installationen.
 
-**0.2 börjar med nya opublicerade testmenyer.** Versionen använder `planens-v2.sqlite` och importerar inte 0.1-data eller gamla säkerhetskopior. Den gamla databasfilen lämnas kvar. Ingen migrering eller bakåtkompatibilitet ingår före v1.0.
+**Uppdatering från 0.2.0 behåller menydata. Övergång från 0.1 börjar med nya opublicerade testmenyer.** Versionen använder `planens-v2.sqlite` och importerar inte 0.1-data eller gamla säkerhetskopior. Den gamla databasfilen lämnas kvar. Ingen migrering eller bakåtkompatibilitet ingår före v1.0.
 
 ## Arbeta med menyerna
 
@@ -22,7 +22,7 @@ Node.js, SQLite och Git behöver inte installeras separat. Installatören är os
 - **Tipsmeny:** en gemensam meny, samma varje dag. Inget schema.
 - **Veckans tips:** egna schemalagda erbjudanden; ange datumintervall för respektive vecka.
 - Varje meny har ett gemensamt redigerbart pris som visas i den fasta rubriken, exempelvis **Dagens lunch 149:-**.
-- Varje rätt har bara **Rättens namn** och **Info**. Ordning och duplicering stöds.
+- Varje rätt har bara **Rättens namn** och **Info**. Båda är enradiga och begränsas efter faktisk textbredd på skärmen. Vid inklistring tas bara den del som ryms med; radbrytningar ersätts med mellanslag. Ordning och duplicering stöds.
 - Spara utkast först eller publicera direkt. Sparade utkast ändrar inte det publicerade innehållet.
 - **När ska det visas?** ligger först i editorn. Tipsmenyn har ingen schemasektion.
 - Bakgrundsfärg väljs med färgrutor och sparas separat, gemensamt för hela skärmen. Textfärgen anpassas för kontrast. Ingen bakgrundsbild eller typväljare finns.
@@ -32,7 +32,7 @@ Node.js, SQLite och Git behöver inte installeras separat. Installatören är os
 
 Tre fasta fält visas samtidigt: Dagens lunch till vänster, Tipsmeny till höger och Veckans tips längst ned. Ingen restauranghuvudrubrik. Informationsraden ligger överst.
 
-Varje fält väljer och roterar sitt innehåll oberoende. Lunchbyte släcker inte de andra fälten. Flera samtidiga menyer sorteras efter ordning och namn inom sitt fält. Långa menyer delas mellan hela rätter; textstorleken minskas inte. Editorn mäter alla sidor före publicering och blockerar text som inte ryms. Förhandsgranskningen visar det redigerade fältet oavsett dess schema; övriga fält följer aktuell publicering.
+Varje fält väljer och roterar sitt innehåll oberoende. Lunchbyte släcker inte de andra fälten. Flera samtidiga menyer sorteras efter ordning och namn inom sitt fält. Lunchfältet har mer höjd och fem normallånga rätter inklusive info får plats samtidigt. Längre menyer delas mellan hela rätter, högst sex i de övre fälten och en i bottenfältet; textstorleken minskas inte. Editorn mäter alla sidor före publicering och blockerar text som inte ryms. Förhandsgranskningen visar det redigerade fältet oavsett dess schema; övriga fält följer aktuell publicering.
 
 Svensk tid (`Europe/Stockholm`) inklusive sommartid. Starttid ingår, sluttid ingår inte. Slutdatum ingår. Nattpass hör till startdagen. Tomt fält visar en neutral text och påverkar inte övriga fält. Skärmen hämtar ändringar varje sekund; vid serveravbrott behålls senaste innehåll tills anslutningen återkommer.
 
@@ -72,3 +72,5 @@ Efter produktionsbygge finns administration och `/screen` på port 43187. `PLANE
 GitHub Actions verifierar bygg, tester och webbläsarflöde före Windowsbygget. Windowsjobbet paketerar Node-runtime med officiell SHA-256-kontroll, provstartar server/API, kontrollerar uppdateringens stoppskript och kompilerar Inno Setup-installatören. Artefakten sparas 30 dagar. En lyckad byggkedja ersätter inte faktisk installation på måldatorn.
 
 Styrdokument: https://app.notion.com/p/405c4d5afd16816aaa2fe0f3282d8f03
+
+En befintlig text som är för lång för en rad lämnas kvar i editorn men behöver kortas före publicering. Varning visas; texten raderas inte automatiskt.

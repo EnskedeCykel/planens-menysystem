@@ -114,7 +114,7 @@ const server = http.createServer(async (req, res) => {
         );
     }
     if (url.pathname === "/api/health")
-      return json(res, { app: "planens-menysystem", version: "0.2.0" });
+      return json(res, { app: "planens-menysystem", version: "0.2.1" });
     if (url.pathname === "/api/settings" && req.method === "GET")
       return json(res, store.settings());
     if (url.pathname === "/api/settings" && req.method === "PUT")

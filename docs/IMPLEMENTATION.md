@@ -24,3 +24,9 @@ Gemensam färg och informationsrad → PUT /api/settings → SQLite metadata →
 - Windows: samma AppId för uppdatering, stoppskript begränsat till installationens egen node.exe, parserkontroll och paketerad runtime/provstart i CI. Installation på laptopen återstår tills användaren provat.
 
 Layoutkontroll använder samma MenuField-komponent i förhandsgranskning, skärm och mätning. Samtliga sidor mäts före publicering; fast typografi och sidindelning mellan rätter. Inga externa typsnitt eller resurser hämtas vid körning.
+
+## Höjdjustering 0.2.1
+
+2026-10-27 · Begärt av: Per. Dagens lunch behöver plats för fem normallånga rätter. Övre fälten höjs från 670 till 780 px, ingrediensytan från 535 till 650 px. Utrymme tas från ytterkanter, informationsrad och bottenfält, med oförändrad textstorlek. Sidindelning och fysisk mätning följer nya mått. Test med fem rätter och ingrediensinformation ingår i modelltest och webbläsartest.
+
+Namn och info är nu enradiga. SingleLineInput mäter med skärmens CSS-typsnitt och kolumnbredd, oberoende av editorns storlek. Inklistring begränsas till hela grafem som ryms och bevarar text efter markeringen. Bredder kontrolleras för samtliga tre grupper. Publicering kontrollerar fortfarande faktisk överfyllnad och servern avvisar radbrytningar.

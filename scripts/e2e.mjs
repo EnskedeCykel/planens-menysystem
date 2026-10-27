@@ -77,6 +77,14 @@ try {
   await call("/api/entries", "PUT", {
     menu: {
       ...lunch.draft,
+      dishes: [
+        ...lunch.draft.dishes,
+        {
+          id: crypto.randomUUID(),
+          name: "Vegetarisk lasagne",
+          info: "Tomatsås, grillade grönsaker och ost",
+        },
+      ],
       days: [0, 1, 2, 3, 4, 5, 6],
       startTime: "00:00",
       endTime: "23:59",
@@ -181,6 +189,21 @@ try {
     .waitFor();
   assert.equal(await screen.getByText("149 kr", { exact: true }).count(), 0);
   assert.equal(await screen.getByText("PLANENS", { exact: true }).count(), 0);
+  const lunchField = screen.getByRole("region", {
+    name: "Dagens lunch",
+    exact: true,
+  });
+  assert.equal(await lunchField.locator(".menu-dish").count(), 5);
+  assert.equal(await lunchField.locator(".page-marker").count(), 0);
+  assert.equal(
+    await lunchField.evaluate((el) => {
+      const box = el.querySelector(".field-dishes").getBoundingClientRect();
+      return [...el.querySelectorAll(".menu-dish")].every(
+        (d) => d.getBoundingClientRect().bottom <= box.bottom + 1,
+      );
+    }),
+    true,
+  );
   await mkdir("test-results", { recursive: true });
   await screen.screenshot({ path: "test-results/screen.png" });
   // Global colour saved separately; screen sees it without reload.
@@ -223,29 +246,121 @@ try {
     .getByRole("button", { name: "Redigera Måndagslunch", exact: true })
     .click();
   await page.screenshot({ path: "test-results/editor.png" });
-  // Real measurement blocks a long single dish. No silent clipping on publication.
-  await page
-    .getByLabel("Rättens namn", { exact: true })
-    .first()
-    .fill("W".repeat(80));
-  await page
-    .getByLabel("Info", { exact: true })
-    .first()
-    .fill(Array(50).fill("W").join("\n"));
-  await page
-    .getByRole("alert")
-    .filter({ hasText: "Texten ryms inte" })
-    .waitFor();
+  // The limit uses actual screen glyph widths, independent of the input's size.
+  const nameInput = page.getByLabel("Rättens namn", { exact: true }).first();
+  const infoInput = page.getByLabel("Info", { exact: true }).first();
+  await nameInput.fill("");
+  await nameInput.pressSequentially("W".repeat(100));
+  const wideCount = (await nameInput.inputValue()).length;
+  assert.ok(wideCount > 10 && wideCount < 100);
+  await nameInput.press("End");
+  await nameInput.press("W");
+  assert.equal((await nameInput.inputValue()).length, wideCount);
+  await nameInput.fill("");
+  await nameInput.pressSequentially("i".repeat(200));
+  assert.ok((await nameInput.inputValue()).length > wideCount * 2);
+  // Overlong paste accepts just the fitting part; no overflow or hidden tail.
+  await infoInput.fill("");
+  await infoInput.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "W".repeat(500));
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      }),
+    );
+  });
+  const pasted = await infoInput.inputValue();
+  assert.ok(pasted.length > 20 && pasted.length < 500);
+  assert.equal(await infoInput.evaluate((el) => el.tagName), "INPUT");
+  // A selected word is replaced without discarding the text after it.
+  await nameInput.fill("Fisk med potatis");
+  await nameInput.evaluate((el) => {
+    el.setSelectionRange(0, 4);
+    const data = new DataTransfer();
+    data.setData("text/plain", "Pasta");
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      }),
+    );
+  });
+  assert.equal(await nameInput.inputValue(), "Pasta med potatis");
+  await infoInput.fill("");
+  await infoInput.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Potatis\nSås");
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      }),
+    );
+  });
+  assert.equal(await infoInput.inputValue(), "Potatis Sås");
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await nameInput.fill("");
+  await nameInput.pressSequentially("W".repeat(100));
+  assert.equal((await nameInput.inputValue()).length, wideCount);
   assert.equal(
     await page
-      .getByRole("button", { name: "Publicera", exact: true })
-      .isDisabled(),
+      .locator(".preview-panel .field-lunch .dish-name")
+      .first()
+      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     true,
   );
+  await page.setViewportSize({ width: 1600, height: 1000 });
   page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: "← Lunchmenyer", exact: true })
     .click();
+  // Each menu group uses its own screen column and font sizes.
+  for (const [group, tab] of [
+    ["tips", "Tipsmeny"],
+    ["weekly", "Veckans tips"],
+  ]) {
+    await page.getByRole("button", { name: tab, exact: true }).click();
+    await page
+      .getByRole("button", { name: "Redigera " + tab, exact: true })
+      .click();
+    const groupName = page.getByLabel("Rättens namn", { exact: true }).first();
+    const groupInfo = page.getByLabel("Info", { exact: true }).first();
+    await groupName.fill("");
+    await groupName.pressSequentially("W".repeat(200));
+    const count = (await groupName.inputValue()).length;
+    assert.equal(
+      group === "tips" ? count < wideCount : count > wideCount,
+      true,
+    );
+    await groupInfo.fill("");
+    await groupInfo.evaluate((el) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "W".repeat(500));
+      el.dispatchEvent(
+        new ClipboardEvent("paste", {
+          bubbles: true,
+          cancelable: true,
+          clipboardData: data,
+        }),
+      );
+    });
+    for (const selector of [".dish-name", ".dish-info"])
+      assert.equal(
+        await page
+          .locator(`.preview-panel .field-${group} ${selector}`)
+          .first()
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        true,
+      );
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "← " + tab, exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Lunchmenyer", exact: true }).click();
   await page.getByRole("button", { name: "Veckoschema", exact: true }).click();
   await page
     .getByRole("heading", { name: "Publicerat veckoschema", exact: true })
@@ -302,7 +417,7 @@ try {
   await page.screenshot({ path: "test-results/mobile.png" });
   assert.deepEqual(errors, []);
   console.log(
-    "E2E OK: three fields, shared prices, drafts/publish, global colour, overflow, schedule, restart, backup, conflicts and mobile.",
+    "E2E OK: five lunch dishes, measured single-line limits in all groups, wide/narrow letters, paste, selection replacement, resize, publish, restart and backup.",
   );
 } catch (error) {
   if (browser) {

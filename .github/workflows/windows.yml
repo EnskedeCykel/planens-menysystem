@@ -51,6 +51,6 @@ jobs:
       - name: Spara installationspaket
         uses: actions/upload-artifact@v4
         with:
-          name: Planens-Menysystem-Windows-0.2.0
-          path: release/Planens-Menysystem-Setup-0.2.0.exe
+          name: Planens-Menysystem-Windows-0.2.1
+          path: release/Planens-Menysystem-Setup-0.2.1.exe
           retention-days: 30
